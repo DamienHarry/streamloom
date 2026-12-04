@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>StreamLoom | Tool-call stream inspector</title>
+<style>
+:root{color-scheme:dark;--page:#11141f;--surface:#1b2030;--input:#141827;--line:#3e475f;--text:#eef2fc;--muted:#bac6e0;--accent:#a9bcff;--dark:#1a2450}
+*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text);font:1rem/1.55 system-ui,sans-serif}main{max-width:66rem;margin:auto;padding:clamp(1rem,4vw,3rem)}h1,h2,h3,p{margin-top:0}h1{font-size:clamp(2.4rem,8vw,4.5rem);margin-bottom:.15em;line-height:1.04;letter-spacing:-.065em}h2{font-size:1.25rem;margin-bottom:.6rem}h3{margin-bottom:.55rem;overflow-wrap:anywhere}p,li{overflow-wrap:anywhere}.eyebrow{font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:800}.intro{max-width:48rem;color:var(--muted)}.privacy{font-size:.9rem;color:var(--muted)}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem}.panel,.call{border:1px solid var(--line);padding:1.1rem;border-radius:1rem;background:var(--surface)}.call{background:var(--input);margin-top:.75rem}.row{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center;margin:.75rem 0}.row>*{max-width:100%}label{display:block;font-weight:650;margin-bottom:.4rem}textarea{width:100%;min-height:16rem;resize:vertical;padding:.75rem;background:var(--input);border:1px solid var(--line);border-radius:.65rem;color:var(--text);font: .87rem/1.45 ui-monospace,monospace}button,select{background:var(--input);border:1px solid #677393;color:inherit;border-radius:.55rem;padding:.55rem .75rem;font:inherit}button{cursor:pointer}button.primary{background:var(--accent);color:var(--dark);border-color:var(--accent);font-weight:750}button:hover,select:hover{border-color:white}button:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #fbe9a2;outline-offset:3px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:20rem;overflow:auto;padding:.65rem;background:var(--page);border-radius:.45rem}code,pre{font: .86rem/1.5 ui-monospace,monospace}.tag{display:inline-block;border-radius:999px;padding:.13rem .55rem;font-size:.82rem;font-weight:700;border:1px solid currentColor}.complete{color:#a9ecc5}.incomplete{color:#ffe0a0}.invalid{color:#ffb2c1}.muted{color:var(--muted)}.small{font-size:.87rem}details{margin-top:.65rem}summary{cursor:pointer}.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}@media(max-width:48rem){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="eyebrow">Local-first developer tool</p>
+  <h1>StreamLoom</h1>
+  <p class="intro">Reassemble streamed tool-call arguments. Find out whether each call finished, stopped early, or produced invalid arguments.</p>
+  <p class="privacy">Runs entirely in this tab. Nothing is uploaded, saved, or executed. Prefer synthetic or redacted captures.</p>
+</header>
+<div class="grid">
+<section class="panel" aria-labelledby="input-title">
+  <h2 id="input-title">1. Load an SSE capture</h2>
+  <div class="row">
+    <label class="sr" for="sample">Synthetic sample</label>
+    <select id="sample">
+      <option value="chat">OpenAI Chat Completions</option>
+      <option value="response">OpenAI Responses</option>
+      <option value="anthropic">Anthropic Messages</option>
+    </select>
+    <button id="load" type="button">Load sample</button>
+  </div>
+  <label for="capture">Raw SSE text</label>
+  <textarea id="capture" spellcheck="false" placeholder="Paste data: and event: lines, including the blank lines between events." aria-describedby="limits"></textarea>
+  <div class="row"><button class="primary" id="run" type="button">Inspect capture</button><button id="clear" type="button">Clear</button></div>
+  <p id="limits" class="small muted">Limit: 500,000 characters. Supports complete or truncated tool-call captures, not provider request execution.</p>
+</section>
+<section class="panel" aria-labelledby="output-title">
+  <h2 id="output-title">2. Read the reconstructed calls</h2>
+  <p id="status" class="muted" role="status" aria-live="polite">Choose a sample or paste a capture to start.</p>
+  <div id="results"></div>
+</section>
+</div>
+</main>
+<script id="core">
+const StreamLoom = (() => {
+  const LIMIT = 500000, MAX_CALLS = 200;
+  const obj = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  const validIndex = value => Number.isSafeInteger(value) && value >= 0;
+  const isText = value => typeof value === "string";
+  const rawName = (value, fallback) => isText(value) && value.length ? value : fallback;
+
+  // The callback receives each data event, including an EOF tail that did not dispatch.
+  function parseSSE(content, visit) {
+    let event = "", data = [], lineNumber = 0, firstLine = 0;
+    function dispatch(terminated) {
+      if (data.length) visit({ event, data: data.join("\n"), line: firstLine, terminated });
+      event = ""; data = []; firstLine = 0;
+    }
+    const lines = content.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/);
+    // split() produces a final empty element for a single trailing newline. It
+    // terminates the preceding line, not the SSE event, so discard that element.
+    if (lines[lines.length - 1] === "") lines.pop();
+    for (const line of lines) {
+      lineNumber++;
+      if (line === "") { dispatch(true); continue; }
+      if (line.startsWith(":")) continue;
+      const colon = line.indexOf(":");
+      const name = colon < 0 ? line : line.slice(0, colon);
+      let value = colon < 0 ? "" : line.slice(colon + 1);
+      if (value.startsWith(" ")) value = value.slice(1);
+      if (name === "event") event = value;
+      if (name === "data") {
+        if (!data.length) firstLine = lineNumber;
+        data.push(value);
+      }
+    }
+    dispatch(false);
+  }
+
+  function inspect(content) {
+    if (typeof content !== "string" || content.length > LIMIT) {
+      return { calls: [], events: 0, warnings: ["Capture must be text and no longer than 500,000 characters."] };
+    }
+    const calls = new Map(), warnings = [];
+    let events = 0, warningCount = 0, cappedCalls = false;
+    function warn(message) { warningCount++; if (warnings.length < 20) warnings.push(message); }
+    function call(key, source, label) {
+      if (!calls.has(key)) {
+        if (calls.size >= MAX_CALLS) {
+          if (!cappedCalls) { cappedCalls = true; warn("Only the first 200 calls are shown."); }
+          return null;
+        }
+        calls.set(key, { source, label, name: "", id: "", raw: "", snapshot: null, fallback: null, fragments: 0, complete: false, issue: "", ending: "" });
+      }
+      return calls.get(key);
+    }
+    function metadata(c, name, id) {
+      for (const [key, value] of [["name", name], ["id", id]]) {
+        if (!isText(value) || !value) continue;
+        if (c[key] && c[key] !== value) c.issue ||= "This call index contains conflicting metadata. Inspect one response at a time.";
+        c[key] ||= value;
+      }
+    }
+    function delta(c, value) {
+      if (!isText(value) || !value) return;
+      if (c.complete) c.issue ||= "An argument fragment arrived after the tool call closed.";
+      c.raw += value; c.fragments++;
+    }
+    function done(c, authoritative) {
+      if (isText(authoritative)) {
+        if (c.snapshot !== null && c.snapshot !== authoritative) c.issue ||= "Conflicting final argument snapshots were recorded.";
+        if (c.raw && c.raw !== authoritative) c.issue ||= "The final argument snapshot differs from the concatenated fragments.";
+        c.snapshot = authoritative;
+      }
+      c.complete = true;
+    }
+    const anthropicKey = (generation, index) => `anthropic:${generation}:${index}`;
+    const responseKey = (generation, index) => `response:${generation}:${index}`;
+    let anthropicGeneration = 0, responseGeneration = 0, chatGeneration = 0;
+
+    parseSSE(content, ({event, data, line, terminated}) => {
+      events++;
+      if (!terminated) warn(`Line ${line}: final event had no blank-line terminator; only its fragments are used.`);
+      if (data.trim() === "[DONE]") { if (terminated) chatGeneration++; return; }
+      let packet;
+      try { packet = JSON.parse(data); }
+      catch { warn(`Line ${line}: SSE data is not valid JSON; event skipped.`); return; }
+      if (!obj(packet)) return;
+      const type = packet.type || event;
+      if (packet.error || type === "error" || type === "response.failed" || type === "response.incomplete") {
+        warn(`Line ${line}: provider reported an error or incomplete response.`);
+      }
+
+      if (type === "message_start") anthropicGeneration++;
+      if (type === "response.created") responseGeneration++;
+
+      if (type === "content_block_start" && validIndex(packet.index) && packet.content_block?.type === "tool_use") {
+        const c = call(anthropicKey(anthropicGeneration, packet.index), "Anthropic Messages", `Block ${packet.index}`);
+        if (!c) return;
+        metadata(c, packet.content_block.name, packet.content_block.id);
+        if (obj(packet.content_block.input)) c.fallback = JSON.stringify(packet.content_block.input);
+      } else if (type === "content_block_delta" && validIndex(packet.index) && packet.delta?.type === "input_json_delta") {
+        const c = call(anthropicKey(anthropicGeneration, packet.index), "Anthropic Messages", `Block ${packet.index}`);
+        if (c) delta(c, packet.delta.partial_json);
+      } else if (type === "content_block_stop" && validIndex(packet.index) && terminated) {
+        const c = calls.get(anthropicKey(anthropicGeneration, packet.index));
+        if (c) done(c);
+      }
+
+      if (validIndex(packet.output_index)) {
+        let c;
+        const key = responseKey(responseGeneration, packet.output_index);
+        const label = `Output ${packet.output_index}`;
+        if ((type === "response.output_item.added" || type === "response.output_item.done") && packet.item?.type === "function_call") {
+          c = call(key, "OpenAI Responses", label);
+          if (c) {
+            metadata(c, packet.item.name, packet.item.id);
+            if (type === "response.output_item.added") delta(c, packet.item.arguments);
+            if (type === "response.output_item.done" && terminated) {
+              if (!packet.item.status || packet.item.status === "completed") done(c, packet.item.arguments);
+              else {
+                done(c, packet.item.arguments);
+                c.complete = false;
+                c.ending = "Provider reported that this output item did not complete.";
+              }
+            }
+          }
+        } else if (type === "response.function_call_arguments.delta" || type === "response.function_call_arguments.done") {
+          c = call(key, "OpenAI Responses", label);
+          if (c) {
+            metadata(c, packet.name, packet.item_id);
+            if (type.endsWith(".delta")) delta(c, packet.delta);
+            else if (terminated) done(c, packet.arguments);
+          }
+        }
+      }
+
+      if (Array.isArray(packet.choices)) for (const choice of packet.choices) {
+        if (!obj(choice) || !validIndex(choice.index)) continue;
+        const prefix = `chat:${chatGeneration}:${choice.index}:`;
+        if (Array.isArray(choice.delta?.tool_calls)) for (const t of choice.delta.tool_calls) {
+          if (!obj(t) || !validIndex(t.index) || (t.type && t.type !== "function")) continue;
+          const c = call(prefix + t.index, "OpenAI Chat Completions", `Choice ${choice.index} · Call ${t.index}`);
+          if (c) { metadata(c, t.function?.name, t.id); delta(c, t.function?.arguments); }
+        }
+        if (terminated && choice.finish_reason) for (const [key, c] of calls) {
+          if (!key.startsWith(prefix)) continue;
+          if (choice.finish_reason === "tool_calls") done(c);
+          else if (!c.complete) c.ending = `Choice ended with reason ${choice.finish_reason}, not tool_calls.`;
+        }
+      }
+    });
+
+    return { events, warnings: warningCount > warnings.length ? [...warnings, `${warningCount - warnings.length} more diagnostics suppressed.`] : warnings,
+      calls: Array.from(calls.values(), c => {
+        const raw = c.snapshot ?? (c.raw || c.fallback || "");
+        let pretty = null, invalid = c.issue;
+        try {
+          const parsed = JSON.parse(raw);
+          if (!obj(parsed)) invalid ||= "Arguments must be a JSON object.";
+          else pretty = JSON.stringify(parsed, null, 2);
+        } catch { invalid ||= "Arguments are not valid JSON."; }
+        const status = c.issue || (c.complete && invalid) ? "invalid" : c.complete ? "complete" : "incomplete";
+        const explanation = status === "invalid" ? invalid : status === "incomplete" ? c.ending || "No terminating event for this call was found." : "Arguments form a JSON object and the call was closed.";
+        return { source: c.source, label: c.label, name: rawName(c.name, "Unnamed call"), id: c.id, raw, pretty, status, explanation, fragments: c.fragments, alternate: c.snapshot !== null && c.raw && c.raw !== c.snapshot ? c.raw : null };
+      }) };
+  }
+  return { LIMIT, parseSSE, inspect };
+})();
+</script>
+<script id="ui">
+(() => {
+  const byId = id => document.getElementById(id);
+  const input = byId("capture"), output = byId("results"), status = byId("status");
+  const sse = (...records) => records.map(p => p === "[DONE]" ? "data: [DONE]\n\n" : `data: ${JSON.stringify(p)}\n\n`).join("");
+  const chatChunk = (tools, reason = null) => ({ choices:[{index:0, delta: {tool_calls: tools}, finish_reason: reason}] });
+  const samples = {
+    chat: sse(
+      chatChunk([{index:0,id:"call_demo",type:"function",function:{name:"lookup_city",arguments:'{"cit'}}]),
+      chatChunk([{index:0,function:{arguments:'y":"Oslo"}'}}]),
+      chatChunk([], "tool_calls"), "[DONE]"),
+    response: sse(
+      {type:"response.output_item.added",output_index:0,item:{id:"fc_demo",type:"function_call",name:"unit_convert",arguments:""}},
+      {type:"response.function_call_arguments.delta",output_index:0,item_id:"fc_demo",delta:'{"from":"cm",'},
+      {type:"response.function_call_arguments.delta",output_index:0,item_id:"fc_demo",delta:'"value":18}'},
+      {type:"response.function_call_arguments.done",output_index:0,item_id:"fc_demo",arguments:'{"from":"cm","value":18}'}),
+    anthropic: sse(
+      {type:"content_block_start",index:1,content_block:{type:"tool_use",id:"toolu_demo",name:"search_notes",input:{}}},
+      {type:"content_block_delta",index:1,delta:{type:"input_json_delta",partial_json:'{"query":"waves"}'}},
+      {type:"content_block_stop",index:1},
+      {type:"content_block_start",index:3,content_block:{type:"tool_use",id:"toolu_partial",name:"open_note",input:{}}},
+      {type:"content_block_delta",index:3,delta:{type:"input_json_delta",partial_json:'{"slug":"harmonic'}})
+  };
+  function make(tag, content, cls) {
+    const el = document.createElement(tag);
+    if (content !== undefined) el.textContent = content;
+    if (cls) el.className = cls;
+    return el;
+  }
+  function block(heading, value) {
+    const details = make("details");
+    details.append(make("summary", heading), make("pre", value));
+    return details;
+  }
+  function render() {
+    output.replaceChildren();
+    if (!input.value.trim()) { status.textContent = "Paste a capture or load a sample."; return; }
+    const report = StreamLoom.inspect(input.value);
+    const counts = Object.fromEntries(["complete","incomplete","invalid"].map(state => [state, report.calls.filter(c => c.status === state).length]));
+    status.textContent = report.calls.length ? `${report.events} events · ${counts.complete} complete · ${counts.incomplete} incomplete · ${counts.invalid} invalid`
+      : `${report.events} events · No supported tool calls found.`;
+    if (report.warnings.length) {
+      const details = make("details");
+      const list = make("ul");
+      for (const warning of report.warnings) list.append(make("li", warning));
+      details.append(make("summary", `Capture diagnostics (${report.warnings.length})`), list);
+      details.open = true;
+      output.append(details);
+    }
+    for (const c of report.calls) {
+      const card = make("article", undefined, "call");
+      card.append(make("h3", c.name), make("span", c.status, `tag ${c.status}`));
+      card.append(make("p", `${c.source} · ${c.label} · ${c.fragments} argument fragments`, "small muted"));
+      if (c.id) card.append(make("p", `ID: ${c.id}`, "small muted"));
+      card.append(make("p", c.explanation, "small"));
+      card.append(make("pre", c.raw || "(no argument text)"));
+      if (c.raw && c.status === "complete" && c.pretty !== c.raw) {
+        card.append(block("Formatted preview (may normalize numbers and duplicate keys)", c.pretty));
+      }
+      if (c.alternate) card.append(block("Concatenated fragments (conflicting)", c.alternate));
+      output.append(card);
+    }
+  }
+  byId("load").addEventListener("click", () => { input.value = samples[byId("sample").value]; render(); });
+  byId("run").addEventListener("click", render);
+  byId("clear").addEventListener("click", () => { input.value = ""; render(); input.focus(); });
+})();
+</script>
+</body>
+</html>
