@@ -16,6 +16,10 @@ StreamLoom distinguishes **complete** calls from **incomplete** captures with mi
 
 Try the Anthropic sample for a valid call followed by an intentionally truncated one. The other samples include an argument split between chunks. All samples are synthetic.
 
+## Share a diagnostic without sharing the capture
+
+After inspecting a capture, expand **Shareable summary (counts only)** and copy the JSON. It reports events, the number of diagnostics, tool-call counts by protocol and completion state, and whether the 200-call cap was reached. It excludes tool names, call IDs, argument text, provider messages, and warning details. This is an aggregate summary, not a redacted capture or a replay fixture. Review the counts before sharing if even workload metadata is sensitive.
+
 ## Scope and privacy
 
 Paste one original, ordered SSE capture at a time, including the blank lines between events. This version handles client function/tool calls only. It does not reconstruct server-hosted tools, custom text tool calls, proprietary multiplexed transports, or SDK event dumps. It does not fetch URLs, replay calls, write capture contents to storage, or claim the capture is genuine. Input is limited to 500,000 characters and the report to the first 200 calls. For sensitive material, prefer a redacted or synthetic capture; browser extensions and synchronized clipboards are outside the app's control.

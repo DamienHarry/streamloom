@@ -80,7 +80,7 @@ const StreamLoom = (() => {
 
   function inspect(content) {
     if (typeof content !== "string" || content.length > LIMIT) {
-      return { calls: [], events: 0, warnings: ["Capture must be text and no longer than 500,000 characters."] };
+      return { calls: [], events: 0, warningCount: 1, cappedCalls: false, warnings: ["Capture must be text and no longer than 500,000 characters."] };
     }
     const calls = new Map(), warnings = [];
     let events = 0, warningCount = 0, cappedCalls = false;
@@ -192,7 +192,7 @@ const StreamLoom = (() => {
       }
     });
 
-    return { events, warnings: warningCount > warnings.length ? [...warnings, `${warningCount - warnings.length} more diagnostics suppressed.`] : warnings,
+    return { events, warningCount, cappedCalls, warnings: warningCount > warnings.length ? [...warnings, `${warningCount - warnings.length} more diagnostics suppressed.`] : warnings,
       calls: Array.from(calls.values(), c => {
         const raw = c.snapshot ?? (c.raw || c.fallback || "");
         let pretty = null, invalid = c.issue;
@@ -206,7 +206,25 @@ const StreamLoom = (() => {
         return { source: c.source, label: c.label, name: rawName(c.name, "Unnamed call"), id: c.id, raw, pretty, status, explanation, fragments: c.fragments, alternate: c.snapshot !== null && c.raw && c.raw !== c.snapshot ? c.raw : null };
       }) };
   }
-  return { LIMIT, parseSSE, inspect };
+  // Build from a numeric allowlist, never from the visible diagnostic text.
+  function shareSummary(report) {
+    const byStatus = { complete: 0, incomplete: 0, invalid: 0 };
+    const byProvider = { openaiChat: 0, openaiResponses: 0, anthropicMessages: 0 };
+    let argumentFragments = 0;
+    for (const call of report.calls) {
+      if (Object.hasOwn(byStatus, call.status)) byStatus[call.status]++;
+      if (call.source === "OpenAI Chat Completions") byProvider.openaiChat++;
+      if (call.source === "OpenAI Responses") byProvider.openaiResponses++;
+      if (call.source === "Anthropic Messages") byProvider.anthropicMessages++;
+      argumentFragments += call.fragments;
+    }
+    return {
+      schema: "streamloom.capture-summary.v1", events: report.events,
+      reportedCalls: report.calls.length, callLimitHit: report.cappedCalls,
+      diagnostics: report.warningCount, argumentFragments, byStatus, byProvider
+    };
+  }
+  return { LIMIT, parseSSE, inspect, shareSummary };
 })();
 </script>
 <script id="ui">
@@ -271,6 +289,13 @@ const StreamLoom = (() => {
       if (c.alternate) card.append(block("Concatenated fragments (conflicting)", c.alternate));
       output.append(card);
     }
+    const share = make("details");
+    share.append(
+      make("summary", "Shareable summary (counts only)"),
+      make("p", "This summary leaves out names, IDs, arguments, and diagnostic text. Review the counts before sharing.", "small muted"),
+      make("pre", JSON.stringify(StreamLoom.shareSummary(report), null, 2))
+    );
+    output.append(share);
   }
   byId("load").addEventListener("click", () => { input.value = samples[byId("sample").value]; render(); });
   byId("run").addEventListener("click", render);

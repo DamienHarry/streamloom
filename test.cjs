@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const html = readFileSync(join(__dirname, 'index.html'), 'utf8');
 const core = html.match(/<script id="core">([\s\S]*?)<\/script>/)[1];
-const {inspect, parseSSE, LIMIT} = runInNewContext(core + '\nStreamLoom');
+const {inspect, parseSSE, LIMIT, shareSummary} = runInNewContext(core + '\nStreamLoom');
 const wrap = (...records) => records.map(r => 'data: ' + (typeof r === 'string' ? r : JSON.stringify(r)) + '\n\n').join('');
 const calls = (input) => JSON.parse(JSON.stringify(inspect(input).calls));
 const start = (index, input = {}) => ({type:'content_block_start', index, content_block:{type:'tool_use', name:'sample', id:'call_' + index, input}});
@@ -114,8 +114,37 @@ test('browser entry-point scripts load examples, render literal text and clear',
   ids.run.click();
   assert.match(ids.status.textContent,/1 invalid/);
   assert.equal(ids.results.children[0].children[0].textContent, escaped);
+  const share = ids.results.children.at(-1);
+  assert.equal(share.children[0].textContent, 'Shareable summary (counts only)');
+  assert.equal(JSON.parse(share.children[2].textContent).byStatus.invalid, 1);
+  assert.ok(!share.children[2].textContent.includes(escaped));
   ids.clear.click();
   assert.equal(ids.capture.value,'');
   assert.equal(ids.results.children.length,0);
   assert.equal(focused,ids.capture);
+});
+
+test('share summary omits names, IDs, arguments, labels, finish reasons and diagnostic text', () => {
+  const secret = 'request-secret-name';
+  const report = inspect(wrap(
+    {type:'content_block_start',index:0,content_block:{type:'tool_use',name:secret,id:'private-id',input:{token:'private-token'}}},
+    stop(0),
+    chat(pick(0,[tool(0,'{"account":"private-account"}','private-function')],'private-finish-reason')),
+    'private-malformed-packet'
+  ));
+  const result = JSON.stringify(shareSummary(report));
+  for (const substring of [secret,'private-','Call 0','Line 4']) assert.ok(!result.includes(substring));
+  assert.deepEqual(JSON.parse(result), {
+    schema:'streamloom.capture-summary.v1',events:4,reportedCalls:2,callLimitHit:false,
+    diagnostics:1,argumentFragments:1,byStatus:{complete:1,incomplete:1,invalid:0},
+    byProvider:{openaiChat:1,openaiResponses:0,anthropicMessages:1}
+  });
+});
+test('share summary distinguishes counts from suppressed diagnostics and call cap', () => {
+  const report = inspect(wrap(...Array(30).fill('bad json'),...Array.from({length:201},(_,i)=>start(i))));
+  const summary = shareSummary(report);
+  assert.equal(summary.diagnostics,31);
+  assert.equal(summary.reportedCalls,200);
+  assert.equal(summary.callLimitHit,true);
+  assert.equal(summary.byStatus.incomplete,200);
 });
