@@ -3,6 +3,7 @@
 **Reassemble tool-call arguments from raw server-sent events without sending a capture anywhere.**
 
 Open [`index.html`](index.html) in a modern browser. There is no installation, account, connection, or API key. Choose a synthetic sample and select **Load sample**, or paste raw SSE lines and select **Inspect capture**.
+[Try the synthetic captures](https://damienharry.github.io/DamienHarry/demos/streamloom/)
 
 ## Find a fragment in the original capture
 
