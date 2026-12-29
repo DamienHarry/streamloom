@@ -13,11 +13,11 @@ Trace sizes count decoded UTF-16 units. A trace keeps the first 39 steps and the
 
 ## What it detects
 
-| Source | How fragments are grouped | Completion evidence |
-| --- | --- | --- |
-| OpenAI Chat Completions | Choice and tool indexes | The choice finishes with `tool_calls` |
-| OpenAI Responses | Output index | An arguments-done event or a completed function-call item |
-| Anthropic Messages | Content-block index | Matching content-block-stop event |
+| Source | Grouping and completion |
+| --- | --- |
+| OpenAI Chat Completions | Group by choice and tool indexes. The choice finishes with `tool_calls`. |
+| OpenAI Responses | Group by output index. Look for an arguments-done event or a completed function-call item. |
+| Anthropic Messages | Group by content-block index. Look for the matching content-block-stop event. |
 
 StreamLoom distinguishes **complete** calls from **incomplete** captures with missing closing evidence and **invalid** calls with malformed arguments or conflicting data. It shows captured arguments even if parsing fails, and warns about broken SSE records. A complete result verifies that the reconstructed arguments are a JSON object and the capture contained closing evidence. It is not a tool-schema check and does not execute or infer arguments.
 
