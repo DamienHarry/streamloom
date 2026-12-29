@@ -1,0 +1,9 @@
+data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"type":"function","function":{"arguments":"{\"pages\":","name":"count_pages"}}]},"finish_reason":null},{"index":1,"delta":{"tool_calls":[{"index":0,"type":"function","function":{"arguments":"{\"city\":","name":"lookup_city"}}]},"finish_reason":null}]}
+
+data: {"choices":[{"index":1,"delta":{"tool_calls":[{"index":0,"type":"function","function":{"arguments":"\"Oslo\"}","name":"lookup_city"}}]},"finish_reason":"tool_calls"}]}
+
+data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"type":"function","function":{"arguments":"8}","name":"count_pages"}}]},"finish_reason":"tool_calls"}]}
+
+data: [DONE]
+
+: end of synthetic capture

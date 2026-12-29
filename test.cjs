@@ -99,7 +99,7 @@ test('browser entry-point scripts load examples, render literal text and clear',
     focus() { focused = this; }
     click() { this.handlers.click(); }
   }
-  const ids = Object.fromEntries(['capture','results','status','load','sample','run','clear'].map(id => [id,new Element(id)]));
+  const ids = Object.fromEntries(['capture','results','status','load','sample','run','clear','file'].map(id => [id,new Element(id)]));
   const document = {getElementById:id => ids[id], createElement:t => new Element(t)};
   const ui = html.match(/<script id="ui">([\s\S]*?)<\/script>/)[1];
   runInNewContext(core + '\n' + ui,{document});
@@ -147,4 +147,71 @@ test('share summary distinguishes counts from suppressed diagnostics and call ca
   assert.equal(summary.reportedCalls,200);
   assert.equal(summary.callLimitHit,true);
   assert.equal(summary.byStatus.incomplete,200);
+});
+
+test('source traces select data lines and never cross interleaved choices', () => {
+  const text = readFileSync(join(__dirname, 'examples/interleaved.sse'), 'utf8').replace(/\r?\n/g, '\r\n');
+  const [a,b] = calls(': first\r\nevent: message\r\n'+text);
+  assert.deepEqual(a.trace.map(x => x.line), [3,3,7,7]);
+  assert.deepEqual(b.trace.map(x => x.line), [3,3,5,5]);
+  assert.deepEqual(a.trace.map(x => x.kind), ['tool metadata','fragment','fragment','closed']);
+  assert.equal(b.trace.at(-1).event, 2);
+  assert.equal(a.trace.filter(x=>x.kind==='fragment').reduce((sum,x)=>sum+x.units,0), a.raw.length);
+  const tail = calls(wrap(start(0),delta(0,'{}'),stop(0)).trimEnd())[0];
+  assert.equal(tail.trace.at(-1).kind, 'fragment');
+  assert.equal(tail.status, 'incomplete');
+});
+
+test('long traces retain the final step and skip oversized pretty previews', () => {
+  const args = '{"a":'+'['.repeat(4000)+'1'+']'.repeat(4000)+'}';
+  const [deep] = calls(wrap(rDone(1,args)));
+  assert.equal(deep.status,'complete');
+  assert.equal(deep.pretty,null);
+  const [many] = calls(wrap(start(2), delta(2,'{'), ...Array(70).fill(delta(2,' ')), delta(2,'}'),stop(2)));
+  assert.equal(many.steps, 74);
+  assert.equal(many.trace.length, 40);
+  assert.equal(many.trace.at(-1).kind,'closed');
+  assert.equal(many.trace.at(-1).event,74);
+});
+
+test('duplicate escaped fields do not silently replace arguments or envelopes', () => {
+  const [bad] = calls(wrap(rDone(0,'{"x":{"key":1,"k\\u0065y":2}}')));
+  assert.equal(bad.status,'invalid');
+  assert.match(bad.explanation,/duplicate/);
+  assert.equal(bad.pretty,null);
+  const report = inspect(wrap('{"type":"content_block_stop","index":2,"\\u0069ndex":1}'));
+  assert.equal(report.warningCount,1);
+  assert.match(report.warnings[0],/duplicate/);
+  assert.equal(calls(wrap(rDone(0,'{"x":[{"x":1},{"x":2}]}')))[0].status,'complete');
+});
+
+const cli = (args, input) => require('node:child_process').spawnSync(process.execPath,
+  [join(__dirname,'summary.cjs'),...args],{input,encoding:'utf8'});
+test('CLI always returns the same counts as the browser and gates mixed reports', () => {
+  const sample=join(__dirname,'examples/interleaved.sse');
+  const data=readFileSync(sample,'utf8');
+  const fromFile=cli(['--check',sample]);
+  assert.equal(fromFile.status,0);
+  assert.deepEqual(JSON.parse(fromFile.stdout), JSON.parse(JSON.stringify(shareSummary(inspect(data)))));
+  assert.equal(cli(['--check','-'],data).stdout,fromFile.stdout);
+  const secret='PRIVATE_MARKER_785';
+  const input=wrap(chat(pick(0,[tool(0,'{"token":"'+secret+'"}',secret)],secret)),secret);
+  const result=cli(['--check'],input);
+  assert.equal(result.status,1);
+  assert.doesNotMatch(result.stdout+result.stderr,/PRIVATE|token|Choice|tool metadata|Line /);
+  assert.equal(JSON.parse(result.stdout).diagnostics,1);
+  assert.equal(cli([],input).status,0);
+  assert.equal(cli(['--check'],'').status,1);
+});
+
+test('invalid local files, options and malformed bytes return fixed text only', () => {
+  for (const [args,input] of [
+    [['no-file-PRIVATE_NAME_546.sse'],''],[['--PRIVATE_NAME_546'],''],
+    [[],Buffer.from([0xc0,0xaf])],[[],'PRIVATE_NAME_546\0'],[[],'z'.repeat(LIMIT+1)]
+  ]) {
+    const result=cli(args,input);
+    assert.equal(result.status,2);
+    assert.equal(result.stdout,'');
+    assert.doesNotMatch(result.stderr,/PRIVATE|Error:| at /);
+  }
 });

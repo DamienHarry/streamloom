@@ -8,6 +8,11 @@
 <style>
 :root{color-scheme:dark;--page:#11141f;--surface:#1b2030;--input:#141827;--line:#3e475f;--text:#eef2fc;--muted:#bac6e0;--accent:#a9bcff;--dark:#1a2450}
 *{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text);font:1rem/1.55 system-ui,sans-serif}main{max-width:66rem;margin:auto;padding:clamp(1rem,4vw,3rem)}h1,h2,h3,p{margin-top:0}h1{font-size:clamp(2.4rem,8vw,4.5rem);margin-bottom:.15em;line-height:1.04;letter-spacing:-.065em}h2{font-size:1.25rem;margin-bottom:.6rem}h3{margin-bottom:.55rem;overflow-wrap:anywhere}p,li{overflow-wrap:anywhere}.eyebrow{font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:800}.intro{max-width:48rem;color:var(--muted)}.privacy{font-size:.9rem;color:var(--muted)}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem}.panel,.call{border:1px solid var(--line);padding:1.1rem;border-radius:1rem;background:var(--surface)}.call{background:var(--input);margin-top:.75rem}.row{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center;margin:.75rem 0}.row>*{max-width:100%}label{display:block;font-weight:650;margin-bottom:.4rem}textarea{width:100%;min-height:16rem;resize:vertical;padding:.75rem;background:var(--input);border:1px solid var(--line);border-radius:.65rem;color:var(--text);font: .87rem/1.45 ui-monospace,monospace}button,select{background:var(--input);border:1px solid #677393;color:inherit;border-radius:.55rem;padding:.55rem .75rem;font:inherit}button{cursor:pointer}button.primary{background:var(--accent);color:var(--dark);border-color:var(--accent);font-weight:750}button:hover,select:hover{border-color:white}button:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #fbe9a2;outline-offset:3px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:20rem;overflow:auto;padding:.65rem;background:var(--page);border-radius:.45rem}code,pre{font: .86rem/1.5 ui-monospace,monospace}.tag{display:inline-block;border-radius:999px;padding:.13rem .55rem;font-size:.82rem;font-weight:700;border:1px solid currentColor}.complete{color:#a9ecc5}.incomplete{color:#ffe0a0}.invalid{color:#ffb2c1}.muted{color:var(--muted)}.small{font-size:.87rem}details{margin-top:.65rem}summary{cursor:pointer}.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}@media(max-width:48rem){.grid{grid-template-columns:1fr}}
+.trace{display:grid;gap:.4rem;max-height:17rem;overflow:auto;padding:.35rem}
+.trace button{text-align:left;overflow-wrap:anywhere;font: .81rem/1.5 ui-monospace,monospace}
+.panel,.call,details{min-width:0}.file{min-width:0;max-width:100%}
+input::file-selector-button{border:1px solid #677393;background:var(--input);color:inherit;padding:.45rem .65rem;border-radius:.5rem;cursor:pointer}
+summary{overflow-wrap:anywhere}.trace button:focus{border-color:var(--accent)}
 </style>
 </head>
 <body>
@@ -30,10 +35,11 @@
     </select>
     <button id="load" type="button">Load sample</button>
   </div>
+  <div class="row"><label class="sr" for="file">Open a UTF-8 capture</label><input class="file" id="file" type="file" accept=".sse,.log,.txt,text/plain"></div>
   <label for="capture">Raw SSE text</label>
-  <textarea id="capture" spellcheck="false" placeholder="Paste data: and event: lines, including the blank lines between events." aria-describedby="limits"></textarea>
+  <textarea id="capture" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="Paste data: and event: lines, including the blank lines between events." aria-describedby="limits"></textarea>
   <div class="row"><button class="primary" id="run" type="button">Inspect capture</button><button id="clear" type="button">Clear</button></div>
-  <p id="limits" class="small muted">Limit: 500,000 characters. Supports complete or truncated tool-call captures, not provider request execution.</p>
+  <p id="limits" class="small muted">Up to 500,000 characters in UTF-8. Open a call’s event trace to select the exact data line in this box.</p>
 </section>
 <section class="panel" aria-labelledby="output-title">
   <h2 id="output-title">2. Read the reconstructed calls</h2>
@@ -78,6 +84,40 @@ const StreamLoom = (() => {
     dispatch(false);
   }
 
+  // Check after parsing, before consuming any values. Decode escaped key
+  // names so duplicate spellings cannot silently override the first value.
+  function duplicateKeys(text) {
+    const stack=[];
+    for (const token of text.matchAll(/"(?:[^"\\]|\\.)*"|[{}\[\]]/g)) {
+      const word=token[0];
+      if (word==="{" || word==="[") {
+        stack.push(word==="{" ? new Set() : null);
+      } else if (word==="}" || word==="]") stack.pop();
+      else {
+        let i=token.index+word.length;
+        while (i<text.length && /\s/.test(text[i])) i++;
+        if (text[i]!==":") continue;
+        const key=JSON.parse(word), seen=stack[stack.length-1];
+        if (seen.has(key)) return true;
+        seen.add(key);
+      }
+    }
+    return false;
+  }
+
+  // Avoid quadratic indentation cost and deeply recursive JSON.stringify.
+  function shallowEnough(value, limit) {
+    const stack = [[value, 0]];
+    while (stack.length) {
+      const [item, depth] = stack.pop();
+      if (!item || typeof item !== "object") continue;
+      if (depth >= limit) return false;
+      for (const child of Object.values(item)) {
+        if (child && typeof child === "object") stack.push([child, depth + 1]);
+      }
+    }
+    return true;
+  }
   function inspect(content) {
     if (typeof content !== "string" || content.length > LIMIT) {
       return { calls: [], events: 0, warningCount: 1, cappedCalls: false, warnings: ["Capture must be text and no longer than 500,000 characters."] };
@@ -85,13 +125,22 @@ const StreamLoom = (() => {
     const calls = new Map(), warnings = [];
     let events = 0, warningCount = 0, cappedCalls = false;
     function warn(message) { warningCount++; if (warnings.length < 20) warnings.push(message); }
+    let currentLine = 0;
+    function record(c, kind, units = 0) {
+      // A single choice end may close many calls. Keep the first 39 steps
+      // plus the latest one to bound the UI even for repeated end markers.
+      const entry = {line: currentLine, event: events, kind, units};
+      c.steps++;
+      if (c.trace.length === 40) c.trace[39] = entry;
+      else c.trace.push(entry);
+    }
     function call(key, source, label) {
       if (!calls.has(key)) {
         if (calls.size >= MAX_CALLS) {
           if (!cappedCalls) { cappedCalls = true; warn("Only the first 200 calls are shown."); }
           return null;
         }
-        calls.set(key, { source, label, name: "", id: "", raw: "", snapshot: null, fallback: null, fragments: 0, complete: false, issue: "", ending: "" });
+        calls.set(key, { source, label, name: "", id: "", raw: "", snapshot: null, fallback: null, fragments: 0, complete: false, issue: "", ending: "", trace: [], steps: 0 });
       }
       return calls.get(key);
     }
@@ -106,8 +155,10 @@ const StreamLoom = (() => {
       if (!isText(value) || !value) return;
       if (c.complete) c.issue ||= "An argument fragment arrived after the tool call closed.";
       c.raw += value; c.fragments++;
+      record(c, "fragment", value.length);
     }
-    function done(c, authoritative) {
+    function done(c, authoritative, kind = "closed") {
+      record(c, kind, isText(authoritative) ? authoritative.length : 0);
       if (isText(authoritative)) {
         if (c.snapshot !== null && c.snapshot !== authoritative) c.issue ||= "Conflicting final argument snapshots were recorded.";
         if (c.raw && c.raw !== authoritative) c.issue ||= "The final argument snapshot differs from the concatenated fragments.";
@@ -120,13 +171,17 @@ const StreamLoom = (() => {
     let anthropicGeneration = 0, responseGeneration = 0, chatGeneration = 0;
 
     parseSSE(content, ({event, data, line, terminated}) => {
-      events++;
+      events++; currentLine = line;
       if (!terminated) warn(`Line ${line}: final event had no blank-line terminator; only its fragments are used.`);
       if (data.trim() === "[DONE]") { if (terminated) chatGeneration++; return; }
       let packet;
       try { packet = JSON.parse(data); }
       catch { warn(`Line ${line}: SSE data is not valid JSON; event skipped.`); return; }
       if (!obj(packet)) return;
+      if (duplicateKeys(data)) {
+        warn("Line " + line + ": duplicate field in SSE JSON. Event skipped.");
+        return;
+      }
       const type = packet.type || event;
       if (packet.error || type === "error" || type === "response.failed" || type === "response.incomplete") {
         warn(`Line ${line}: provider reported an error or incomplete response.`);
@@ -139,7 +194,11 @@ const StreamLoom = (() => {
         const c = call(anthropicKey(anthropicGeneration, packet.index), "Anthropic Messages", `Block ${packet.index}`);
         if (!c) return;
         metadata(c, packet.content_block.name, packet.content_block.id);
-        if (obj(packet.content_block.input)) c.fallback = JSON.stringify(packet.content_block.input);
+        record(c, "start");
+        if (obj(packet.content_block.input)) {
+          try { c.fallback = JSON.stringify(packet.content_block.input); }
+          catch { c.issue ||= "The initial tool input is nested too deeply to display."; }
+        }
       } else if (type === "content_block_delta" && validIndex(packet.index) && packet.delta?.type === "input_json_delta") {
         const c = call(anthropicKey(anthropicGeneration, packet.index), "Anthropic Messages", `Block ${packet.index}`);
         if (c) delta(c, packet.delta.partial_json);
@@ -156,11 +215,14 @@ const StreamLoom = (() => {
           c = call(key, "OpenAI Responses", label);
           if (c) {
             metadata(c, packet.item.name, packet.item.id);
-            if (type === "response.output_item.added") delta(c, packet.item.arguments);
+            if (type === "response.output_item.added") {
+              record(c, "start");
+              delta(c, packet.item.arguments);
+            }
             if (type === "response.output_item.done" && terminated) {
               if (!packet.item.status || packet.item.status === "completed") done(c, packet.item.arguments);
               else {
-                done(c, packet.item.arguments);
+                done(c, packet.item.arguments, "provider stopped");
                 c.complete = false;
                 c.ending = "Provider reported that this output item did not complete.";
               }
@@ -171,7 +233,7 @@ const StreamLoom = (() => {
           if (c) {
             metadata(c, packet.name, packet.item_id);
             if (type.endsWith(".delta")) delta(c, packet.delta);
-            else if (terminated) done(c, packet.arguments);
+            else if (terminated) done(c, packet.arguments, "arguments done");
           }
         }
       }
@@ -182,12 +244,20 @@ const StreamLoom = (() => {
         if (Array.isArray(choice.delta?.tool_calls)) for (const t of choice.delta.tool_calls) {
           if (!obj(t) || !validIndex(t.index) || (t.type && t.type !== "function")) continue;
           const c = call(prefix + t.index, "OpenAI Chat Completions", `Choice ${choice.index} · Call ${t.index}`);
-          if (c) { metadata(c, t.function?.name, t.id); delta(c, t.function?.arguments); }
+          if (c) {
+            if (!c.steps || (!c.name && t.function?.name)) record(c, "tool metadata");
+            metadata(c, t.function?.name, t.id);
+            delta(c, t.function?.arguments);
+          }
         }
         if (terminated && choice.finish_reason) for (const [key, c] of calls) {
           if (!key.startsWith(prefix)) continue;
           if (choice.finish_reason === "tool_calls") done(c);
-          else if (!c.complete) c.ending = `Choice ended with reason ${choice.finish_reason}, not tool_calls.`;
+          else if (!c.complete) {
+            record(c, "choice stopped");
+            const reason = typeof choice.finish_reason === "string" ? choice.finish_reason : "unknown";
+            c.ending = "Choice ended with reason " + reason + ", not tool_calls.";
+          }
         }
       }
     });
@@ -199,11 +269,12 @@ const StreamLoom = (() => {
         try {
           const parsed = JSON.parse(raw);
           if (!obj(parsed)) invalid ||= "Arguments must be a JSON object.";
-          else pretty = JSON.stringify(parsed, null, 2);
+          else if (duplicateKeys(raw)) invalid ||= "Arguments contain duplicate JSON object keys.";
+          else if (raw.length <= 32000 && shallowEnough(parsed, 40)) pretty = JSON.stringify(parsed, null, 2);
         } catch { invalid ||= "Arguments are not valid JSON."; }
         const status = c.issue || (c.complete && invalid) ? "invalid" : c.complete ? "complete" : "incomplete";
         const explanation = status === "invalid" ? invalid : status === "incomplete" ? c.ending || "No terminating event for this call was found." : "Arguments form a JSON object and the call was closed.";
-        return { source: c.source, label: c.label, name: rawName(c.name, "Unnamed call"), id: c.id, raw, pretty, status, explanation, fragments: c.fragments, alternate: c.snapshot !== null && c.raw && c.raw !== c.snapshot ? c.raw : null };
+        return { source: c.source, label: c.label, trace: c.trace, steps: c.steps, name: rawName(c.name, "Unnamed call"), id: c.id, raw, pretty, status, explanation, fragments: c.fragments, alternate: c.snapshot !== null && c.raw && c.raw !== c.snapshot ? c.raw : null };
       }) };
   }
   // Build from a numeric allowlist, never from the visible diagnostic text.
@@ -261,10 +332,42 @@ const StreamLoom = (() => {
     details.append(make("summary", heading), make("pre", value));
     return details;
   }
+  function trace(c, starts) {
+    const box = make("details");
+    box.append(make("summary", "Event trace · " + c.steps + (c.steps === 1 ? " step" : " steps")));
+    box.append(make("p", "Select a step to highlight its first data line. Sizes count decoded UTF-16 units.", "small muted"));
+    const entries = make("div", undefined, "trace");
+    for (const [i, step] of c.trace.entries()) {
+      if (i === 39 && c.steps > 40) entries.append(make("span", (c.steps - 40) + " intermediate steps hidden", "small muted"));
+      const button = make("button", "#" + step.event + " · L" + step.line + " · " + step.kind +
+        (step.units ? " · " + step.units + " units" : ""));
+      button.type = "button";
+      button.addEventListener("click", () => {
+        const offset = starts[step.line - 1], end = starts[step.line];
+        input.focus();
+        input.setSelectionRange(offset, end === undefined ? input.value.length : end - 1);
+      });
+      entries.append(button);
+    }
+    box.append(entries);
+    return box;
+  }
+  let generation = 0;
+  function invalidate(message) {
+    generation++;
+    output.replaceChildren();
+    status.textContent = message;
+  }
   function render() {
+    generation++;
     output.replaceChildren();
     if (!input.value.trim()) { status.textContent = "Paste a capture or load a sample."; return; }
     const report = StreamLoom.inspect(input.value);
+    const starts = [0];
+    if (report.calls.length) {
+      const text = input.value;
+      for (let i = 0; i < text.length; i++) if (text[i] === "\n") starts.push(i + 1);
+    }
     const counts = Object.fromEntries(["complete","incomplete","invalid"].map(state => [state, report.calls.filter(c => c.status === state).length]));
     status.textContent = report.calls.length ? `${report.events} events · ${counts.complete} complete · ${counts.incomplete} incomplete · ${counts.invalid} invalid`
       : `${report.events} events · No supported tool calls found.`;
@@ -272,7 +375,7 @@ const StreamLoom = (() => {
       const details = make("details");
       const list = make("ul");
       for (const warning of report.warnings) list.append(make("li", warning));
-      details.append(make("summary", `Capture diagnostics (${report.warnings.length})`), list);
+      details.append(make("summary", `Capture diagnostics (${report.warningCount})`), list);
       details.open = true;
       output.append(details);
     }
@@ -283,10 +386,11 @@ const StreamLoom = (() => {
       if (c.id) card.append(make("p", `ID: ${c.id}`, "small muted"));
       card.append(make("p", c.explanation, "small"));
       card.append(make("pre", c.raw || "(no argument text)"));
-      if (c.raw && c.status === "complete" && c.pretty !== c.raw) {
-        card.append(block("Formatted preview (may normalize numbers and duplicate keys)", c.pretty));
+      if (c.pretty !== null && c.status === "complete" && c.pretty !== c.raw) {
+        card.append(block("Formatted preview (may normalize numbers)", c.pretty));
       }
       if (c.alternate) card.append(block("Concatenated fragments (conflicting)", c.alternate));
+      if (c.steps) card.append(trace(c, starts));
       output.append(card);
     }
     const share = make("details");
@@ -295,8 +399,37 @@ const StreamLoom = (() => {
       make("p", "This summary leaves out names, IDs, arguments, and diagnostic text. Review the counts before sharing.", "small muted"),
       make("pre", JSON.stringify(StreamLoom.shareSummary(report), null, 2))
     );
+    const save = make("button", "Download counts JSON");
+    save.type = "button";
+    save.addEventListener("click", () => {
+      const json = JSON.stringify(StreamLoom.shareSummary(report), null, 2) + "\n";
+      const url = URL.createObjectURL(new Blob([json], {type:"application/json"}));
+      const link = make("a");
+      link.href = url; link.download = "streamloom-summary.json";
+      document.body.append(link); link.click(); link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    share.append(save);
     output.append(share);
   }
+  input.addEventListener("input", () => invalidate("Capture changed. Inspect again to update the results."));
+  byId("file").addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (!file) return;
+    invalidate("Opening capture…");
+    const ticket = generation;
+    try {
+      if (file.size > StreamLoom.LIMIT * 3 + 3) throw new Error();
+      const text = new TextDecoder("utf-8", {fatal: true}).decode(await file.arrayBuffer());
+      if (ticket !== generation) return;
+      if (text.length > StreamLoom.LIMIT || text.includes("\0")) throw new Error();
+      input.value = text;
+      render();
+    } catch {
+      if (ticket === generation) status.textContent = "Could not open this capture. Choose a UTF-8 text file up to 500,000 characters. The editor is unchanged.";
+    }
+  });
   byId("load").addEventListener("click", () => { input.value = samples[byId("sample").value]; render(); });
   byId("run").addEventListener("click", render);
   byId("clear").addEventListener("click", () => { input.value = ""; render(); input.focus(); });
