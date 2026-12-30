@@ -1,0 +1,26 @@
+data: {"type":"start"}
+
+data: {"type":"start-step"}
+
+data: {"type":"tool-input-start","toolCallId":"box0","toolName":"find_parcel"}
+
+data: {"type":"tool-input-delta","toolCallId":"box0","inputTextDelta":"{\"locker\":\" A1"}
+
+data: {"type":"tool-input-delta","toolCallId":"box0","inputTextDelta":"4 \", \"id\":425}"}
+
+data: {"type":"tool-input-available","toolCallId":"box0","toolName":"find_parcel","input":{"locker":"A14","id":425,"notify":false}}
+
+data: {"type":"tool-input-start","toolCallId":"box1","toolName":"find_parcel"}
+
+data: {"type":"tool-input-delta","toolCallId":"box1","inputTextDelta":"{\"locker\":\"B07\", \"id"}
+
+data: {"type":"tool-input-delta","toolCallId":"box1","inputTextDelta":"\":426,\"notify\":true}"}
+
+data: {"type":"tool-input-available","toolCallId":"box1","toolName":"find_parcel","input":{"locker":"B07","id":426,"notify":true}}
+
+data: {"type":"finish-step"}
+
+data: {"type":"finish","finishReason":"tool-calls"}
+
+data: [DONE]
+

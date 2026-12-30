@@ -1,5 +1,6 @@
 * text=auto
 *.sse text eol=lf
+examples/sdk-*.sse whitespace=-blank-at-eof
 *.cjs text eol=lf
 *.js text eol=lf
 *.html text eol=lf

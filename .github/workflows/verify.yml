@@ -20,9 +20,10 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - run: node --test compare.test.cjs precision.test.cjs test.cjs
+      - run: node --test compare.test.cjs handoff.test.cjs precision.test.cjs test.cjs
       - run: node build.cjs --check
       - run: node dev/examples.cjs --check
       - run: node dev/projections.cjs 128
       - run: node summary.cjs --check examples/interleaved.sse
       - run: node compare.cjs examples/parcel-chat.sse examples/parcel-responses.sse --check --ignore-order
+      - run: node handoff.cjs --check examples/sdk-strings.sse

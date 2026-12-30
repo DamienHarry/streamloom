@@ -509,7 +509,7 @@ const StreamLoom = (() => {
       diagnostics: report.warningCount, argumentFragments, byStatus, byProvider
     };
   }
-  return { LIMIT, parseSSE, inspect, shareSummary, tokens, memberText };
+  return { LIMIT, MAX_CALLS, parseSSE, inspect, shareSummary, tokens, memberText, duplicateKeys };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = StreamLoom;
 </script>

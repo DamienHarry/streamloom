@@ -1,0 +1,15 @@
+{
+  "name": "streamloom-ui-message-fixtures",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Optional Vercel AI SDK fixture reproduction with a simulated model",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "test": "node reproduce.cjs --check",
+    "fixtures": "node reproduce.cjs"
+  },
+  "dependencies": {
+    "ai": "7.1.23",
+    "zod": "4.6.7"
+  }
+}

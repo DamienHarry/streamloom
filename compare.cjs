@@ -2,25 +2,12 @@
 'use strict';
 // This command deliberately has no "print input" flag. Compare on the local
 // machine. A report includes counts and fixed names, never values or paths.
-const {createReadStream} = require('node:fs');
-const {LIMIT} = require('./src/core.js');
+const read = require('./src/read.cjs');
 const {compare,check,summary} = require('./src/compare.js');
 const help = 'Usage: node compare.cjs [--check] [--ignore-order] <before.sse|-> <after.sse|->\n'+
   'Use - once to read stdin. With --check, a mismatch or an uncertain capture exits 1.\n'+
   'Use --ignore-order only with --check and only when tool order does not matter.\n';
 
-async function read(file) {
-  const source=file==='-'?process.stdin:createReadStream(file);
-  const decoder=new TextDecoder('utf-8',{fatal:true});
-  let data='';
-  for await (const chunk of source) {
-    data+=decoder.decode(chunk,{stream:true});
-    if(data.length>LIMIT) throw Error();
-  }
-  data+=decoder.decode();
-  if(data.length>LIMIT||data.includes('\0')) throw Error();
-  return data;
-}
 async function main(args) {
   if (args.length===1 && ['--help','-h'].includes(args[0])) {process.stdout.write(help);return 0;}
   const flags=args.filter(v=>v.startsWith('-')&&v!=='-');
