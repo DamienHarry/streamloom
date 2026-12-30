@@ -3,20 +3,60 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>StreamLoom | Tool-call stream inspector</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%23122e39'/%3E%3Cpath d='M8 29h5c7 0 7-18 14-18h5' stroke='%23ffbd6b' stroke-width='5' stroke-linecap='round' fill='none'/%3E%3Cpath d='M8 11h5c7 0 7 18 14 18h5' stroke='%235fe3c4' stroke-width='5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<title>StreamLoom · Inspect and compare streamed tool calls</title>
 <style>
 {{CSS}}
 </style>
 </head>
 <body>
-<main>
-<header>
-  <p class="eyebrow">Local-first developer tool</p>
-  <h1>StreamLoom</h1>
-  <p class="intro">Reassemble streamed tool-call arguments. Find out whether each call finished, stopped early, or produced invalid arguments.</p>
-  <p class="privacy">Runs entirely in this tab. Nothing is uploaded, saved, or executed. Prefer synthetic or redacted captures.</p>
+<header class="mast">
+  <div class="wrap top">
+    <div class="brand">
+      <svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#122e39"/><path d="M8 11h5c7 0 7 18 14 18h5" stroke="#5fe3c4" fill="none" stroke-width="4.5" stroke-linecap="round"/><path d="M8 29h5c7 0 7-18 14-18h5" fill="none" stroke="#ffbd6b" stroke-width="4.5" stroke-linecap="round"/><path d="M17 15l6 10" stroke="#5fe3c4" stroke-width="4.5"/></svg>
+      StreamLoom
+    </div>
+    <nav aria-label="Workspace" id="nav"><button id="goInspect" aria-pressed="true">Inspect</button><button id="goCompare" aria-pressed="false">Compare</button></nav>
+    <div class="utilities"><span id="private" class="muted">Runs locally</span><button id="helpBtn" class="quiet">Guide</button><button id="lang" lang="zh-CN">中文</button></div>
+  </div>
 </header>
+<main class="wrap">
+<section id="compare" hidden>
+  <div class="heading">
+    <div><h1 id="headline"></h1><p id="lede"></p></div>
+    <div class="actions"><button id="importBtn" class="primary"></button><button id="exportBtn"></button></div>
+  </div>
+  <div class="modes"><span class="mini" id="examplesLabel"></span>
+    <button data-case="parcel" id="parcel"></button><button data-case="fixed" id="fixed"></button><button data-case="cut" id="cut"></button><button data-case="studio" id="studio"></button>
+    <button id="wipe" hidden></button>
+  </div>
+  <div class="signal" id="overview"></div>
+  <div class="toolpick" id="toolpick" hidden><label id="whichLabel" for="which"></label><select id="which"></select><span id="toolCount"></span></div>
+  <div id="review" class="panel" hidden></div>
+  <div class="grid" id="analysis">
+    <section id="proof" class="panel" aria-labelledby="proofTitle">
+      <div class="panelHead"><h2 id="proofTitle"></h2><button id="restore" class="textBtn"></button></div>
+      <p id="proofTip" class="muted"></p>
+      <div id="fields"></div>
+      <div id="matchStatus" role="status"></div>
+      <div id="matrix"></div>
+      <p id="matrixNote" class="small muted"></p>
+    </section>
+    <section class="panel" id="detail" aria-labelledby="detailTitle">
+      <div class="panelHead"><h2 id="detailTitle"></h2><button id="swapField" class="textBtn"></button></div>
+      <p id="pairHint" class="muted"></p>
+      <div class="pairSelectors"><label>A <select id="pickA"></select></label><label>B <select id="pickB"></select></label></div>
+      <div id="delta"></div>
+    </section>
+  </div>
+  <div class="small muted footnote" id="meaning"></div>
+</section>
+<section id="single">
+<div class="heading">
+  <div><h1 id="singleTitle">Inspect a tool call</h1><p class="intro">Reconstruct arguments from a stream and trace each fragment to the original event.</p></div>
+  <button id="tryDiff" class="cta">Compare two captures →</button>
+</div>
 <div class="grid">
 <section class="panel" aria-labelledby="input-title">
   <h2 id="input-title">1. Load an SSE capture</h2>
@@ -41,12 +81,31 @@
   <div id="results"></div>
 </section>
 </div>
+</section>
 </main>
+<footer class="wrap"><span id="notice"></span><a href="https://github.com/DamienHarry/streamloom" rel="noopener noreferrer" target="_blank">GitHub ↗</a></footer>
+<dialog id="modal" aria-labelledby="modalTitle">
+  <div class="panelHead"><h2 id="modalTitle"></h2><button id="close"></button></div>
+  <div id="body"></div>
+</dialog>
 <script id="core">
 {{CORE}}
 </script>
 <script id="ui">
 {{INSPECT}}
+</script>
+<script>
+{{EXACT}}
+</script>
+<script>
+{{CAPTURE}}
+</script>
+<script>
+{{COMPARE}}
+</script>
+<script id="assets" type="application/json">{{EXAMPLES}}</script>
+<script>
+{{DESK}}
 </script>
 </body>
 </html>

@@ -3,26 +3,177 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>StreamLoom | Tool-call stream inspector</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%23122e39'/%3E%3Cpath d='M8 29h5c7 0 7-18 14-18h5' stroke='%23ffbd6b' stroke-width='5' stroke-linecap='round' fill='none'/%3E%3Cpath d='M8 11h5c7 0 7 18 14 18h5' stroke='%235fe3c4' stroke-width='5' stroke-linecap='round' fill='none'/%3E%3C/svg%3E">
+<title>StreamLoom · Inspect and compare streamed tool calls</title>
 <style>
-:root{color-scheme:dark;--page:#11141f;--surface:#1b2030;--input:#141827;--line:#3e475f;--text:#eef2fc;--muted:#bac6e0;--accent:#a9bcff;--dark:#1a2450}
-*{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--text);font:1rem/1.55 system-ui,sans-serif}main{max-width:66rem;margin:auto;padding:clamp(1rem,4vw,3rem)}h1,h2,h3,p{margin-top:0}h1{font-size:clamp(2.4rem,8vw,4.5rem);margin-bottom:.15em;line-height:1.04;letter-spacing:-.065em}h2{font-size:1.25rem;margin-bottom:.6rem}h3{margin-bottom:.55rem;overflow-wrap:anywhere}p,li{overflow-wrap:anywhere}.eyebrow{font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);font-weight:800}.intro{max-width:48rem;color:var(--muted)}.privacy{font-size:.9rem;color:var(--muted)}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem}.panel,.call{border:1px solid var(--line);padding:1.1rem;border-radius:1rem;background:var(--surface)}.call{background:var(--input);margin-top:.75rem}.row{display:flex;gap:.55rem;flex-wrap:wrap;align-items:center;margin:.75rem 0}.row>*{max-width:100%}label{display:block;font-weight:650;margin-bottom:.4rem}textarea{width:100%;min-height:16rem;resize:vertical;padding:.75rem;background:var(--input);border:1px solid var(--line);border-radius:.65rem;color:var(--text);font: .87rem/1.45 ui-monospace,monospace}button,select{background:var(--input);border:1px solid #677393;color:inherit;border-radius:.55rem;padding:.55rem .75rem;font:inherit}button{cursor:pointer}button.primary{background:var(--accent);color:var(--dark);border-color:var(--accent);font-weight:750}button:hover,select:hover{border-color:white}button:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #fbe9a2;outline-offset:3px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:20rem;overflow:auto;padding:.65rem;background:var(--page);border-radius:.45rem}code,pre{font: .86rem/1.5 ui-monospace,monospace}.tag{display:inline-block;border-radius:999px;padding:.13rem .55rem;font-size:.82rem;font-weight:700;border:1px solid currentColor}.complete{color:#a9ecc5}.incomplete{color:#ffe0a0}.invalid{color:#ffb2c1}.muted{color:var(--muted)}.small{font-size:.87rem}details{margin-top:.65rem}summary{cursor:pointer}.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}@media(max-width:48rem){.grid{grid-template-columns:1fr}}
-.trace{display:grid;gap:.4rem;max-height:17rem;overflow:auto;padding:.35rem}
-.trace button{text-align:left;overflow-wrap:anywhere;font: .81rem/1.5 ui-monospace,monospace}
-.panel,.call,details{min-width:0}.file{min-width:0;max-width:100%}
-input::file-selector-button{border:1px solid #677393;background:var(--input);color:inherit;padding:.45rem .65rem;border-radius:.5rem;cursor:pointer}
-summary{overflow-wrap:anywhere}.trace button:focus{border-color:var(--accent)}
+:root{color-scheme:light dark;--paper:#fff;--canvas:#f4f7f7;--ink:#142f3b;--muted:#516773;--line:#d6e0e1;--control:#bfced0;--green:#006b57;--mint:#e0f5ef;--a:#2848ad;--a-bg:#eef1ff;--b:#9a4117;--b-bg:#fff0e4;--amber:#874311;--yellow:#fff2cf;--mark:#ffd77f;--shadow:0 3px 6px #1a354306;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+@media(prefers-color-scheme:dark){:root{--paper:#152932;--canvas:#0d1c23;--ink:#e8f4f3;--muted:#b3c7cd;--line:#34505a;--control:#506e79;--green:#76e3c3;--mint:#163e37;--a:#bdcaff;--a-bg:#243654;--b:#ffbe9a;--b-bg:#49332c;--amber:#ffe2a7;--yellow:#483614;--mark:#ffce74;--shadow:none}}
+*{box-sizing:border-box}body{margin:0;background:var(--canvas);color:var(--ink);font:15px/1.52 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+[hidden]{display:none!important}h1,h2,h3,p,pre{margin:0}h1{font-size:clamp(26px,2.55vw,36px);font-weight:720;letter-spacing:-.036em;line-height:1.23;text-wrap:balance}
+:lang(zh-CN) h1{letter-spacing:.015em}h2{font-size:19px;letter-spacing:-.02em;line-height:1.4}h3{font-size:16px}
+a{color:var(--green);font-weight:600;text-underline-offset:4px}button,input,select,textarea{font:inherit;color:inherit;max-width:100%}
+button,select,input::file-selector-button{background:var(--paper);border:1px solid var(--control);border-radius:9px;padding:8px 14px;font-size:14px;line-height:1.45;font-weight:600;cursor:pointer;min-height:39px}
+button:hover,select:hover,input::file-selector-button:hover{color:var(--green);border-color:var(--green)}button:disabled{opacity:.6;cursor:default}
+button.primary,button.cta{background:#126452;border-color:transparent;color:white}button.primary:hover,button.cta:hover{background:#084d3e;color:white}
+button[aria-pressed=true]{background:var(--mint);color:var(--green);border-color:var(--green)}
+button.quiet{border-color:transparent;background:transparent}button.textBtn{font-size:13px;padding:4px 6px;min-height:32px;border:0;color:var(--green);background:none;text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:3px solid #548bf4;outline-offset:3px}button,.mono,p,h2,h3,code,li,pre,summary{overflow-wrap:anywhere}
+.wrap{width:min(1190px,calc(100% - 72px));margin:auto}.mast{background:var(--paper);border-bottom:1px solid var(--line)}
+.top,.brand,nav,.utilities,.actions,.row,.heading,.modes,.panelHead,.toolpick,#fields,.pairSelectors,.originMenu,.path,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top{min-height:73px;gap:clamp(16px,3.6vw,55px);padding-block:11px}.brand{font-size:21px;line-height:1.1;font-weight:750;letter-spacing:-.045em}
+nav{background:var(--canvas);border:1px solid var(--line);padding:3px;border-radius:11px;gap:3px}
+nav button{border:0;min-height:33px;border-radius:7px;background:none;color:var(--muted);padding:6px 17px}
+nav button[aria-pressed=true]{background:var(--paper);box-shadow:0 1px 4px #132b351f;color:var(--ink)}
+.utilities{margin-left:auto;font-size:13px;gap:3px}.utilities button{font-size:13px;min-height:35px;padding:6px 11px}
+#private{display:inline-flex;align-items:center;gap:7px;padding-right:12px;border-right:1px solid var(--line)}
+#private::before{content:"";width:7px;height:7px;border-radius:50%;background:#18a082;box-shadow:0 0 0 3px var(--mint)}
+.heading,footer,.panelHead,.path{justify-content:space-between}.heading{margin:30px 0 20px;gap:16px}
+.heading>div:first-child{flex:1 1 440px}.heading p{margin-top:7px;font-size:15px;color:var(--muted)}
+.heading button{min-height:43px;padding-inline:17px}.actions{gap:8px}.modes{margin-bottom:19px;gap:7px}
+.modes button{min-height:34px;padding:5px 12px;font-size:13px;border-radius:30px}
+.modes .mini{font-size:13px;color:var(--muted);font-weight:550;margin-right:7px}
+.modes #wipe{margin-left:auto}
+.signal{display:grid;gap:1px;grid-template-columns:1fr 1fr minmax(250px,.94fr);background:var(--line);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}
+.captureBox,.score{display:flex;align-items:center;gap:13px;min-width:0;padding:19px 22px}
+.captureBox{border:0;border-radius:0;text-align:left;background:var(--paper)}.captureBox:focus-visible{outline-offset:-4px}
+.captureBox:hover{background:var(--canvas)}.a{--tint:var(--a-bg);--tone:var(--a)}.b{--tint:var(--b-bg);--tone:var(--b)}
+.chip,.badge{background:var(--tint);color:var(--tone);font:700 17px/1 var(--mono);flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:12px}
+.captureText{display:grid;gap:4px}.captureText b{font-size:15px;line-height:1.3}.captureText small,.score small{font-weight:480;font-size:13px;color:var(--muted)}.tail{font-size:18px;font-weight:400;color:var(--muted);margin-left:auto}
+.score{background:#163743;color:white;justify-content:space-between;flex-wrap:wrap;gap:8px;line-height:1.35}.score>b{font-size:15px;font-weight:620}.score strong{font:680 32px/1.1 var(--mono);color:#9ef4dc}.score .fraction{margin-left:auto;white-space:nowrap}
+.score .fraction small{font:540 19px/1.35 var(--mono);color:#d8e2e5}.score small{color:#d7ebe8}.score.different strong,.score.review span{color:#ffd59c}
+.grid,.inputs{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:18px;align-items:start}
+.toolpick{padding:20px 1px 14px;gap:13px}.toolpick label{font-size:14px;font-weight:570}.toolpick select{font:600 14px/1.5 var(--mono);padding:6px 13px;min-height:36px;max-width:min(360px,100%);min-width:145px}
+#toolCount{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.panel{border:1px solid var(--line);background:var(--paper);box-shadow:var(--shadow);border-radius:16px;min-width:0;padding:22px 24px}
+#review{margin-top:18px}#review p,.panelHead+p{font-size:14px;color:var(--muted);margin-top:5px}
+.panelHead{gap:7px;min-height:32px}.footnote,footer{font-size:13px;color:var(--muted)}.footnote{margin-top:14px}
+footer.wrap{margin:25px auto 0;padding:17px 0 25px;border-top:1px solid var(--line)}
+.small,small{font-size:13px}.muted{color:var(--muted)}.mono,code,pre{font-family:var(--mono)}
+.sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
+
+#fields{gap:8px;margin:16px 0 13px}.field{font:550 13.5px var(--mono);padding:7px 11px;min-height:35px;display:flex;gap:7px;align-items:center;border-radius:8px}
+.field bdi{min-width:0;text-align:left}.field span{font-family:system-ui}.field[aria-pressed=false]{border-style:dashed;color:var(--muted)}
+#matchStatus{font-weight:590;color:var(--amber);font-size:13px;margin:12px 0 9px;font-variant-numeric:tabular-nums}
+#matchStatus.balanced{color:var(--green)}
+#matrix{border:1px solid var(--line);border-radius:11px;overflow:auto;max-height:366px}
+table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left;font-size:13px}
+th,td{background:var(--paper);border-bottom:1px solid var(--line);padding:7px 13px;overflow-wrap:anywhere;font-family:var(--mono);line-height:1.38}
+th{position:sticky;top:0;color:var(--muted);background:var(--canvas);font-weight:600}
+th:nth-last-child(-n+2),td:nth-last-child(-n+2){text-align:center;width:52px;padding:4px}
+tr:last-child td{border-bottom:0}td{color:var(--ink);font-size:13.5px;font-weight:500;height:43px}
+td.absent{color:var(--muted);font-style:italic}.cell{border:1px solid transparent;background:var(--tint);color:var(--tone);border-radius:7px;min-width:33px;min-height:31px;padding:3px 6px;font:600 14px/1.25 var(--mono)}.cell:hover{border-color:var(--tone);color:var(--tone)}
+.zero{color:var(--muted)}#matrixNote{margin-top:12px;font-size:12.5px}#matrix.wide th,#matrix.wide td{font-size:12.5px;padding-inline:8px}
+#detailTitle:focus{outline-offset:3px}#detailTitle:focus:not(:focus-visible){outline:none}.pairSelectors{margin-top:16px}
+.pairSelectors label{display:flex;align-items:center;gap:9px;flex:1;min-width:115px;font-weight:600;color:var(--a)}
+.pairSelectors label+label{color:var(--b)}.pairSelectors select{flex:1;min-width:0;width:0;padding:7px 10px;font-size:13px;font-weight:560;color:var(--ink);min-height:36px}
+#delta{margin-top:17px}.path{gap:5px;margin:0 0 9px}.path small{color:var(--muted)}.path code{font-size:14px;font-weight:550}
+.valueLine{display:grid;grid-template-columns:25px 1fr auto;align-items:center;gap:10px;border-radius:9px;background:var(--canvas);padding:9px 12px;margin:7px 0}
+.badge{width:24px;height:26px;font-size:14px;border-radius:6px}
+.token{font-size:16px;min-width:0;font-weight:590;unicode-bidi:isolate}.jump{font-size:12.5px;color:var(--green);background:none;border:0;padding:4px 2px;min-height:30px}
+mark{background:var(--mark);color:#2b220f;border-radius:3px;font-weight:700}code mark{padding:1px 2px}
+.explain{background:var(--mint);color:var(--green);padding:14px 16px;font-size:13px;border-radius:10px;line-height:1.6;margin-top:13px}
+.explain.alert{background:var(--yellow);color:var(--amber)}.explain code{display:block;font-size:16px;letter-spacing:.03em;margin:3px 0}.explain b{font-size:14px}
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--paper);color:var(--ink);padding:22px 25px;width:min(850px,94vw);max-height:90dvh;max-width:94vw}
+dialog::backdrop{background:#0717198c;backdrop-filter:blur(3px)}
+dialog>.panelHead{margin-bottom:14px}#body h3{margin:18px 0 6px}
+.inputs{grid-template-columns:1fr 1fr;margin:16px 0 12px}.inputs>*{min-width:0}label{display:block;font-size:14px;font-weight:600}
+input[type=file]{display:block;width:100%;font-size:13px;margin:12px 0}
+input::file-selector-button{margin-right:10px;min-height:35px;background:var(--canvas);color:var(--ink);padding:5px 10px}
+textarea,pre{display:block;width:100%;max-width:100%;white-space:pre-wrap;word-break:break-word;font:13px/1.55 var(--mono);background:var(--canvas);color:var(--ink);padding:12px;border:1px solid var(--control);border-radius:9px;margin:8px 0}
+textarea{min-height:260px;resize:vertical}pre{tab-size:2;max-height:350px;overflow:auto}.events .picked{background:var(--mint)}.events div{display:grid;grid-template-columns:45px 1fr;padding:4px 6px}.events span{color:var(--muted)}
+.originMenu{margin:10px 0;gap:6px}.originMenu button{font-size:13px;min-height:34px;padding:5px 9px}.error:not(:empty){margin:8px 0;color:var(--b)}
+#single .grid{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+#single h2{margin-bottom:14px}.row{margin:12px 0}#capture{min-height:304px}
+#status{font-size:14px}.call,details{min-width:0;margin-top:15px;border-top:1px solid var(--line);padding-top:14px}
+.call h3{display:inline;margin-right:8px}.tag{background:var(--b-bg);color:var(--b);padding:3px 7px;border-radius:5px;font-size:12px}
+.tag.complete{background:var(--mint);color:var(--green)}.call p{margin-top:6px}
+summary{font-size:14px;font-weight:580;cursor:pointer}details p{margin:8px 0}
+.trace{display:grid;gap:6px;max-height:240px;overflow:auto;padding:5px}.trace button{text-align:left;font:13px/1.5 var(--mono)}
+
+@media(max-width:1100px){
+ .wrap{width:calc(100% - 44px)}.panel{padding:18px}.signal{grid-template-columns:1fr 1fr 256px}
+ .captureBox,.score{gap:10px;padding:14px}.grid{gap:14px}
+ .score{justify-content:flex-start}.score>b{flex:1}.score strong{font-size:28px}
+ .token{font-size:14px}.valueLine{gap:6px;padding:8px}.cell{min-width:30px}.captureText b{font-size:14px}
+ th,td{font-size:12.5px;padding-inline:8px}.top{gap:18px}
+}
+@media(max-width:910px){
+ .grid,#single .grid{grid-template-columns:minmax(0,1fr)}.signal{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .score{grid-column:1/-1;padding:10px 16px}.score>b{flex:0 1 auto}.top #private{display:none}
+ .heading{margin:21px 0 14px}.pairSelectors{max-width:500px}
+}
+@media(max-width:660px) {
+ .wrap{width:calc(100% - 28px)}.top{gap:10px;min-height:auto}.brand{font-size:19px;gap:8px}.brand svg{width:32px;height:32px}
+ nav{order:3;width:100%;display:grid;grid-template-columns:1fr 1fr}.utilities button{padding:5px 8px}
+ .heading{gap:12px}.heading p{font-size:14px}.heading button{min-height:38px;font-size:13px;padding:6px 12px}.modes{gap:5px;margin-bottom:14px}.modes .mini{display:none}
+ .modes button{font-size:12px;padding:4px 9px;min-height:33px}
+ .toolpick{gap:8px;padding-block:15px 11px}.toolpick select{max-width:calc(100% - 86px)}
+ .captureBox{padding:11px;flex-wrap:wrap;gap:6px}.captureBox .tail{display:none}.captureText{gap:2px;width:100%}.captureText b{font-size:13px}.captureText small{font-size:12px}
+ .chip{width:26px;height:26px;font-size:14px;border-radius:8px}.inputs{grid-template-columns:1fr;gap:8px}
+ .inputs textarea{min-height:132px}dialog{padding:16px}.panel{padding:15px 14px}
+ .events div{grid-template-columns:minmax(22px,39px) minmax(0,1fr);padding:3px 0}
+ th:nth-last-child(-n+2),td:nth-last-child(-n+2){width:39px}
+ #matrix.wide table{min-width:420px}th,td{padding:5px 6px}
+ #matrix:not(.wide) th:nth-last-child(4):first-child{width:29%}
+ .originMenu button,.pairSelectors select{padding-inline:7px}
+ #fields{margin-block:11px;gap:6px}.field{font-size:13px;padding:5px 8px}
+ h2{font-size:17px}footer.wrap{margin-top:18px}
+ #capture{min-height:180px}
+}
+@media(max-width:390px){
+ .valueLine{grid-template-columns:25px 1fr}.jump{grid-column:2;justify-self:start;min-height:24px}
+ .utilities button{font-size:12px;padding:5px}.pairSelectors label{min-width:98px;gap:4px}
+}
 </style>
 </head>
 <body>
-<main>
-<header>
-  <p class="eyebrow">Local-first developer tool</p>
-  <h1>StreamLoom</h1>
-  <p class="intro">Reassemble streamed tool-call arguments. Find out whether each call finished, stopped early, or produced invalid arguments.</p>
-  <p class="privacy">Runs entirely in this tab. Nothing is uploaded, saved, or executed. Prefer synthetic or redacted captures.</p>
+<header class="mast">
+  <div class="wrap top">
+    <div class="brand">
+      <svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#122e39"/><path d="M8 11h5c7 0 7 18 14 18h5" stroke="#5fe3c4" fill="none" stroke-width="4.5" stroke-linecap="round"/><path d="M8 29h5c7 0 7-18 14-18h5" fill="none" stroke="#ffbd6b" stroke-width="4.5" stroke-linecap="round"/><path d="M17 15l6 10" stroke="#5fe3c4" stroke-width="4.5"/></svg>
+      StreamLoom
+    </div>
+    <nav aria-label="Workspace" id="nav"><button id="goInspect" aria-pressed="true">Inspect</button><button id="goCompare" aria-pressed="false">Compare</button></nav>
+    <div class="utilities"><span id="private" class="muted">Runs locally</span><button id="helpBtn" class="quiet">Guide</button><button id="lang" lang="zh-CN">中文</button></div>
+  </div>
 </header>
+<main class="wrap">
+<section id="compare" hidden>
+  <div class="heading">
+    <div><h1 id="headline"></h1><p id="lede"></p></div>
+    <div class="actions"><button id="importBtn" class="primary"></button><button id="exportBtn"></button></div>
+  </div>
+  <div class="modes"><span class="mini" id="examplesLabel"></span>
+    <button data-case="parcel" id="parcel"></button><button data-case="fixed" id="fixed"></button><button data-case="cut" id="cut"></button><button data-case="studio" id="studio"></button>
+    <button id="wipe" hidden></button>
+  </div>
+  <div class="signal" id="overview"></div>
+  <div class="toolpick" id="toolpick" hidden><label id="whichLabel" for="which"></label><select id="which"></select><span id="toolCount"></span></div>
+  <div id="review" class="panel" hidden></div>
+  <div class="grid" id="analysis">
+    <section id="proof" class="panel" aria-labelledby="proofTitle">
+      <div class="panelHead"><h2 id="proofTitle"></h2><button id="restore" class="textBtn"></button></div>
+      <p id="proofTip" class="muted"></p>
+      <div id="fields"></div>
+      <div id="matchStatus" role="status"></div>
+      <div id="matrix"></div>
+      <p id="matrixNote" class="small muted"></p>
+    </section>
+    <section class="panel" id="detail" aria-labelledby="detailTitle">
+      <div class="panelHead"><h2 id="detailTitle"></h2><button id="swapField" class="textBtn"></button></div>
+      <p id="pairHint" class="muted"></p>
+      <div class="pairSelectors"><label>A <select id="pickA"></select></label><label>B <select id="pickB"></select></label></div>
+      <div id="delta"></div>
+    </section>
+  </div>
+  <div class="small muted footnote" id="meaning"></div>
+</section>
+<section id="single">
+<div class="heading">
+  <div><h1 id="singleTitle">Inspect a tool call</h1><p class="intro">Reconstruct arguments from a stream and trace each fragment to the original event.</p></div>
+  <button id="tryDiff" class="cta">Compare two captures →</button>
+</div>
 <div class="grid">
 <section class="panel" aria-labelledby="input-title">
   <h2 id="input-title">1. Load an SSE capture</h2>
@@ -47,7 +198,13 @@ summary{overflow-wrap:anywhere}.trace button:focus{border-color:var(--accent)}
   <div id="results"></div>
 </section>
 </div>
+</section>
 </main>
+<footer class="wrap"><span id="notice"></span><a href="https://github.com/DamienHarry/streamloom" rel="noopener noreferrer" target="_blank">GitHub ↗</a></footer>
+<dialog id="modal" aria-labelledby="modalTitle">
+  <div class="panelHead"><h2 id="modalTitle"></h2><button id="close"></button></div>
+  <div id="body"></div>
+</dialog>
 <script id="core">
 const StreamLoom = (() => {
   const LIMIT = 500000, MAX_CALLS = 200;
@@ -358,6 +515,38 @@ if (typeof module !== "undefined" && module.exports) module.exports = StreamLoom
 </script>
 <script id="ui">
 (() => {
+  const t=(en,zh)=>document.documentElement?.lang==='zh-CN'?zh:en;
+  function translate(text) {
+    if(t(false,true)===false) return text;
+    const labels={
+      'Arguments form a JSON object and the call was closed.':'调用已结束，参数是完整的 JSON 对象。',
+      'This call index contains conflicting metadata. Inspect one response at a time.':'同一序号的调用标识或名称不一致，请逐份查看响应。',
+      'An argument fragment arrived after the tool call closed.':'调用结束后仍有参数片段。',
+      'Conflicting final argument snapshots were recorded.':'不同结束事件中的最终参数不一致。',
+      'The final argument snapshot differs from the concatenated fragments.':'最终参数和逐段拼接的内容不同。',
+      'Provider reported that this output item did not complete.':'服务端报告该项未完成。',
+      'No terminating event for this call was found.':'没有找到该调用的结束事件。',
+      'Arguments must be a JSON object.':'参数必须是 JSON 对象。',
+      'Arguments contain duplicate JSON object keys.':'参数对象中有重名的字段。',
+      'Arguments are not valid JSON.':'参数无法解析为 JSON。',
+      'Capture must be text and no longer than 500,000 characters.':'日志必须是文本，长度不可超过 500,000 个 UTF-16 单元。',
+      'Only the first 200 calls are shown.':'仅显示前 200 次调用。',
+      'final event had no blank-line terminator; only its fragments are used.':'末尾缺少用于发送事件的空行，只提取其中的参数片段。',
+      'SSE data is not valid JSON; event skipped.':'数据不是有效 JSON，已跳过。',
+      'duplicate field in SSE JSON. Event skipped.':'SSE 数据中有重复字段，已跳过。',
+      'provider reported an error or incomplete response.':'服务端报告错误或响应不完整。',
+      'fragment':'参数片段','start':'开始','closed':'已结束','tool metadata':'工具信息',
+      'arguments done':'参数结束','choice stopped':'回答结束','provider stopped':'服务端终止',
+      'complete':'完整','invalid':'无效','incomplete':'未完成'
+    };
+    const line=/^Line (\d+): (.*)$/.exec(text);
+    if(line) return '第 '+line[1]+' 行，'+translate(line[2]);
+    const stop=/^Choice ended with reason (.*), not tool_calls\.$/s.exec(text);
+    if(stop) return '候选回答的结束原因是 '+stop[1]+'，不满足 tool_calls 条件。';
+    if(Object.hasOwn(labels,text))return labels[text];
+    return text.replace(/^(\d+) more diagnostics suppressed\./,'另有 $1 条提示未显示。')
+      .replace(/^Choice (\d+) · Call (\d+)$/,'候选 $1 · 调用 $2').replace(/^Output (\d+)$/,'输出 $1').replace(/^Block (\d+)$/,'内容块 $1');
+  }
   const byId = id => document.getElementById(id);
   const input = byId("capture"), output = byId("results"), status = byId("status");
   const sse = (...records) => records.map(p => p === "[DONE]" ? "data: [DONE]\n\n" : `data: ${JSON.stringify(p)}\n\n`).join("");
@@ -381,6 +570,7 @@ if (typeof module !== "undefined" && module.exports) module.exports = StreamLoom
   };
   function make(tag, content, cls) {
     const el = document.createElement(tag);
+    if (tag === 'pre') el.tabIndex = 0;
     if (content !== undefined) el.textContent = content;
     if (cls) el.className = cls;
     return el;
@@ -392,13 +582,13 @@ if (typeof module !== "undefined" && module.exports) module.exports = StreamLoom
   }
   function trace(c, starts) {
     const box = make("details");
-    box.append(make("summary", "Event trace · " + c.steps + (c.steps === 1 ? " step" : " steps")));
-    box.append(make("p", "Select a step to highlight its first data line. Sizes count decoded UTF-16 units.", "small muted"));
+    box.append(make("summary", t("Event trace · " + c.steps + (c.steps === 1 ? " step" : " steps"),"事件记录 · "+c.steps+" 步")));
+    box.append(make("p", t("Select a step to highlight its first data line. Sizes count decoded UTF-16 units.","点选一步以定位到起始数据行。长度以解码后的 UTF-16 单元计。"), "small muted"));
     const entries = make("div", undefined, "trace");
     for (const [i, step] of c.trace.entries()) {
-      if (i === 39 && c.steps > 40) entries.append(make("span", (c.steps - 40) + " intermediate steps hidden", "small muted"));
-      const button = make("button", "#" + step.event + " · L" + step.line + " · " + step.kind +
-        (step.units ? " · " + step.units + " units" : ""));
+      if (i === 39 && c.steps > 40) entries.append(make("span", (c.steps - 40) + t(" intermediate steps hidden"," 个中间步骤已隐藏"), "small muted"));
+      const button = make("button", "#" + step.event + " · L" + step.line + " · " + translate(step.kind) +
+        (step.units ? " · " + step.units + t(" units"," 单元") : ""));
       button.type = "button";
       button.addEventListener("click", () => {
         const offset = starts[step.line - 1], end = starts[step.line];
@@ -410,16 +600,18 @@ if (typeof module !== "undefined" && module.exports) module.exports = StreamLoom
     box.append(entries);
     return box;
   }
-  let generation = 0;
+  let generation = 0,shown=false;
+  if(typeof window!=="undefined")window.refreshInspector=()=>{if(shown)render();};
   function invalidate(message) {
-    generation++;
+    generation++;shown=false;
     output.replaceChildren();
     status.textContent = message;
   }
   function render() {
     generation++;
     output.replaceChildren();
-    if (!input.value.trim()) { status.textContent = "Paste a capture or load a sample."; return; }
+    shown=!!input.value.trim();
+    if (!shown) { status.textContent = t("Paste a capture or load a sample.","请粘贴日志或载入示例。"); return; }
     const report = StreamLoom.inspect(input.value);
     const starts = [0];
     if (report.calls.length) {
@@ -429,35 +621,37 @@ if (typeof module !== "undefined" && module.exports) module.exports = StreamLoom
     const counts = Object.fromEntries(["complete","incomplete","invalid"].map(state => [state, report.calls.filter(c => c.status === state).length]));
     status.textContent = report.calls.length ? `${report.events} events · ${counts.complete} complete · ${counts.incomplete} incomplete · ${counts.invalid} invalid`
       : `${report.events} events · No supported tool calls found.`;
+    if(t(false,true))status.textContent=report.events+' 个事件 · '+(report.calls.length?
+      '完整 '+counts.complete+' · 未完成 '+counts.incomplete+' · 无效 '+counts.invalid:'没有找到受支持的调用。');
     if (report.warnings.length) {
       const details = make("details");
       const list = make("ul");
-      for (const warning of report.warnings) list.append(make("li", warning));
-      details.append(make("summary", `Capture diagnostics (${report.warningCount})`), list);
+      for (const warning of report.warnings) list.append(make("li", translate(warning)));
+      details.append(make("summary",t("Capture diagnostics","日志提示")+" ("+report.warningCount+")"), list);
       details.open = true;
       output.append(details);
     }
     for (const c of report.calls) {
       const card = make("article", undefined, "call");
-      card.append(make("h3", c.name), make("span", c.status, `tag ${c.status}`));
-      card.append(make("p", `${c.source} · ${c.label} · ${c.fragments} argument fragments`, "small muted"));
+      card.append(make("h3", c.name), make("span", translate(c.status), `tag ${c.status}`));
+      card.append(make("p", c.source+" · "+translate(c.label)+" · "+c.fragments+t(" argument fragments"," 个参数片段"), "small muted"));
       if (c.id) card.append(make("p", `ID: ${c.id}`, "small muted"));
-      card.append(make("p", c.explanation, "small"));
-      card.append(make("pre", c.raw || "(no argument text)"));
+      card.append(make("p", translate(c.explanation), "small"));
+      card.append(make("pre", c.raw || t("(no argument text)","（无参数文本）")));
       if (c.pretty !== null && c.status === "complete" && c.pretty !== c.raw) {
-        card.append(block("Formatted preview · original number tokens", c.pretty));
+        card.append(block(t("Formatted preview · original number tokens","格式化预览 · 数字写法保持不变"), c.pretty));
       }
-      if (c.alternate) card.append(block("Concatenated fragments (conflicting)", c.alternate));
+      if (c.alternate) card.append(block(t("Concatenated fragments (conflicting)","拼接片段（有冲突）"), c.alternate));
       if (c.steps) card.append(trace(c, starts));
       output.append(card);
     }
     const share = make("details");
     share.append(
-      make("summary", "Shareable summary (counts only)"),
-      make("p", "This summary leaves out names, IDs, arguments, and diagnostic text. Review the counts before sharing.", "small muted"),
+      make("summary", t("Shareable summary (counts only)","分享统计（只含计数）")),
+      make("p", t("This summary leaves out names, IDs, arguments, and diagnostic text. Review the counts before sharing.","省略名称、标识、参数和诊断原文。分享前请复核统计。"), "small muted"),
       make("pre", JSON.stringify(StreamLoom.shareSummary(report), null, 2))
     );
-    const save = make("button", "Download counts JSON");
+    const save = make("button", t("Download counts JSON","下载统计 JSON"));
     save.type = "button";
     save.addEventListener("click", () => {
       const json = JSON.stringify(StreamLoom.shareSummary(report), null, 2) + "\n";
@@ -470,12 +664,12 @@ if (typeof module !== "undefined" && module.exports) module.exports = StreamLoom
     share.append(save);
     output.append(share);
   }
-  input.addEventListener("input", () => invalidate("Capture changed. Inspect again to update the results."));
+  input.addEventListener("input", () => invalidate(t("Capture changed. Inspect again to update the results.","日志已修改，请重新检查。")));
   byId("file").addEventListener("change", async (event) => {
     const file = event.target.files[0];
     event.target.value = "";
     if (!file) return;
-    invalidate("Opening capture…");
+    invalidate(t("Opening capture…","正在打开日志…"));
     const ticket = generation;
     try {
       if (file.size > StreamLoom.LIMIT * 3 + 3) throw new Error();
@@ -485,12 +679,1046 @@ if (typeof module !== "undefined" && module.exports) module.exports = StreamLoom
       input.value = text;
       render();
     } catch {
-      if (ticket === generation) status.textContent = "Could not open this capture. Choose a UTF-8 text file up to 500,000 characters. The editor is unchanged.";
+      if (ticket === generation) status.textContent = t("Could not open this capture. Choose a UTF-8 text file up to 500,000 characters. The editor is unchanged.","无法打开日志。请检查 UTF-8 编码和 500,000 个 UTF-16 单元的长度上限。原有输入未改动。");
     }
   });
   byId("load").addEventListener("click", () => { input.value = samples[byId("sample").value]; render(); });
   byId("run").addEventListener("click", render);
   byId("clear").addEventListener("click", () => { input.value = ""; render(); input.focus(); });
+})();
+</script>
+<script>
+'use strict';
+// A second pass over already validated, duplicate-free JSON from StreamLoom.
+// All node offsets refer to the decoded argument text, never its SSE wrapper.
+const LoomExact = (({tokens}) => {
+  const MAX_DEPTH = 96, MAX_EXPONENT = 1024;
+  const limited = () => {throw new RangeError('Comparison limit');};
+
+  // No floating-point conversion or expansion here. The scale adjustment is
+  // at most the input length and BigInt only sees the bounded exponent.
+  function decimal(raw) {
+    const m = /^(-?)(\d+)(?:\.(\d+))?(?:[Ee]([+-]?\d+))?$/.exec(raw);
+    const frac = m[3] || '', exponent = m[4] || '0';
+    if (exponent.replace(/^[+-]/,'').length > MAX_EXPONENT) limited();
+    const digits = (m[2]+frac).replace(/^0+/,'');
+    if (!digits) return '0';
+    let length = digits.length;
+    while (digits[length-1] === '0') length--;
+    const power = BigInt(exponent) + BigInt(digits.length-length-frac.length);
+    return m[1]+digits.slice(0,length)+'e'+power;
+  }
+  function tree(text) {
+    const source = tokens(text);
+    let rounded = 0;
+    function read(head,depth) {
+      if (depth > MAX_DEPTH) limited();
+      const {word,at,end} = head;
+      if (word === '{' || word === '[') {
+        const obj = word === '{', stop = obj ? '}' : ']';
+        const kids = new Map();
+        let next = source.next().value;
+        while (next.word !== stop) {
+          let key;
+          if (obj) {
+            key = JSON.parse(next.word);
+            source.next(); // colon
+            next = source.next().value;
+          } else key = String(kids.size);
+          kids.set(key, read(next,depth+1));
+          next = source.next().value;
+          if (next.word === ',') next = source.next().value;
+        }
+        const keys = Array.from(kids.keys());
+        if (obj) keys.sort();
+        return {type:obj?'object':'array',at,end:next.end,kids,keys};
+      }
+      if (word[0] === '"') return {type:'string',at,end,value:JSON.stringify(JSON.parse(word))};
+      if (word === 'null' || word === 'true' || word === 'false') return {type:word==='null'?'null':'boolean',at,end,value:word};
+      const value = decimal(word), numeric = String(Number(word));
+      if (!Number.isFinite(Number(word)) || decimal(numeric) !== value) rounded++;
+      return {type:'number',at,end,value,numeric};
+    }
+    const root = read(source.next().value, 0);
+    return {text,root,rounded};
+  }
+
+  // Sorted object keys and decoded strings, with type-preserving delimiters.
+  // Integers and decimals have one form. Arrays keep their original order.
+  function key(doc,useNumber=false) {
+    const out = [];
+    function encode(node) {
+      if (!node.kids) { out.push(useNumber && node.type==='number'?node.numeric:node.value); return; }
+      const object = node.type==='object';
+      out.push(object?'{':'[');
+      for (const k of node.keys) {
+        if (object) out.push(JSON.stringify(k),':');
+        encode(node.kids.get(k));
+        out.push(',');
+      }
+      out.push(object?'}':']');
+    }
+    encode(doc.root);
+    return out.join('');
+  }
+  function changes(before,after,limit=100) {
+    let total=0, collisions=0;
+    const examples=[], trail=[];
+    const pointer = () => trail.map(s=>'/'+s.replaceAll('~','~0').replaceAll('/','~1')).join('');
+    const span = (doc,item) => !item ? null : {
+      at:item.at,end:item.end,type:item.type,text:doc.text.slice(item.at,item.end)
+    };
+    function walk(a,b) {
+      if (a && b && a.type===b.type) {
+        if (a.kids) {
+          for (const k of a.keys) {
+            trail.push(k); walk(a.kids.get(k),b.kids.get(k)); trail.pop();
+          }
+          for (const k of b.keys) if (!a.kids.has(k)) {
+            trail.push(k); walk(null,b.kids.get(k)); trail.pop();
+          }
+          return;
+        }
+        if (a.value===b.value) return;
+      }
+      total++;
+      const collision=a?.type==='number' && b?.type==='number' && a.numeric===b.numeric;
+      if (collision) collisions++;
+      if (examples.length < limit || (limit && collision && collisions===1)) {
+        const item={pointer:pointer(),kind:!a?'added':!b?'removed':a.type!==b.type?'type':'value',
+          left:span(before,a),right:span(after,b),collision,
+          number:collision?a.numeric:null};
+        if (examples.length < limit) examples.push(item);
+        else examples[limit-1]=item;
+      }
+    }
+    walk(before.root,after.root);
+    return {total,collisions,examples};
+  }
+  return {tree,decimal,key,changes,MAX_DEPTH,MAX_EXPONENT};
+})(typeof module !== 'undefined' && module.exports ? require('./core.js') : StreamLoom);
+if (typeof module !== 'undefined' && module.exports) module.exports=LoomExact;
+</script>
+<script>
+'use strict';
+// A comparison is deliberately narrower than the single-capture reader.
+// Compare one observed set of client functions per side. Avoid silently
+// treating several answers, unfinished calls or skipped events as matches.
+const LoomCapture = ((reader,exact)=>{
+  const object = x=>x!==null && typeof x==='object' && !Array.isArray(x);
+  const string = x=>typeof x==='string';
+  const valid = x=>Number.isSafeInteger(x) && x>=0;
+  const own=(x,k)=>object(x)&&Object.hasOwn(x,k);
+  const content = new Set(['text','thinking','redacted_thinking']);
+  const simple = new Set(['text_delta','citations_delta','thinking_delta','signature_delta']);
+  const channels = ['chat','responses','messages'];
+
+  function analyze(text) {
+    const issues=new Map(), calls=[], seen=new Set(), choices=new Set();
+    const chunks=new Map(), items=new Map(), ends=new Set(), done=new Set(), argDone=new Set();
+    const ids=new Map(), callIds=new Map(), snapshots=new Map(), started=new Set();
+    let protocol=null, boundary=false, lastSequence=null, responseId=null, completedAt=0;
+    let packets=0, pastEnd=false;
+    function report(code,line=0) {
+      if (!issues.has(code)) issues.set(code,line);
+    }
+    function family(source,line) {
+      if (protocol && protocol!==source) report('mixed',line);
+      protocol ||= source;
+    }
+    function stamp(id,line) {
+      if (id==null) return;
+      if (!string(id) || !id.trim()) report('packet',line);
+      else if (responseId && responseId!==id) report('multiple',line);
+      else responseId=id;
+    }
+    function link(map,index,id,line) {
+      if (id===undefined || id===null || id==='') return;
+      if (!string(id)) {report('packet',line);return;}
+      if (map.has(index) && map.get(index)!==id) report('identity',line);
+      else map.set(index,id);
+    }
+    function unique(map) {
+      const refs=new Set();
+      for (const id of map.values()) {
+        if (refs.has(id)) report('identity');
+        refs.add(id);
+      }
+    }
+    function start(line) {
+      if (started.size || seen.size) report('multiple',line);
+      started.add(line);
+    }
+    function chat(p,line) {
+      family('chat',line);
+      stamp(p.id,line);
+      for (const c of p.choices) {
+        if (!object(c) || !valid(c.index)) {report('packet',line);continue;}
+        if (ends.has(c.index)) report('closed',line);
+        choices.add(c.index);
+        if (choices.size>1) report('choices',line);
+        if (c.message || (c.delta!=null && !object(c.delta)) || c.delta?.function_call) report('unsupported',line);
+        const tools=c.delta?.tool_calls;
+        if (tools!=null && !Array.isArray(tools)) report('packet',line);
+        for (const t of Array.isArray(tools)?tools:[]) {
+          if (!object(t) || !valid(t.index) || !object(t.function)) { report('packet',line);continue; }
+          if (t.type!=null && t.type!=='function') report('unsupported',line);
+          if (own(t.function,'arguments') && !string(t.function.arguments)) report('packet',line);
+          if (own(t.function,'name') && t.function.name!=null && !string(t.function.name)) report('packet',line);
+          if (t.id && seen.has(t.index) && t.function.name && t.id===ids.get(t.index)) report('identity',line);
+          link(ids,t.index,t.id,line);
+          seen.add(t.index);
+        }
+        if (c.finish_reason!=null) {
+          if (c.finish_reason!=='tool_calls') report('stop',line);
+          ends.add(c.index);
+        }
+      }
+    }
+    function anthropic(p,type,line) {
+      if (type==='ping') return;
+      family('messages',line);
+      if (type==='message_start') {
+        start(line);stamp(p.message?.id,line);
+        if (p.message?.content?.length) report('unsupported',line);
+        return;
+      }
+      if (type==='message_stop') { pastEnd=true; return; }
+      if (type==='message_delta') {
+        if (p.delta?.stop_reason!=null && p.delta.stop_reason!=='tool_use') report('stop',line);
+        return;
+      }
+      const n=p.index;
+      if (!valid(n)) {report('packet',line);return;}
+      if (done.has(n)) report('closed',line);
+      if (type==='content_block_start') {
+        const b=p.content_block;
+        if (!object(b)) {report('packet',line);return;}
+        if (chunks.has(n)) report('identity',line);
+        chunks.set(n,{type:b.type,supplied:object(b.input)&&Object.keys(b.input).length>0});
+        if (b.type==='tool_use') {
+          if (own(b,'input') && !object(b.input)) report('packet',line);
+          if (!string(b.name) || !b.name.trim()) report('name',line);
+          seen.add(n);
+          link(ids,n,b.id,line);
+        } else if (!content.has(b.type)) report('unsupported',line);
+      } else if (type==='content_block_stop') {
+        if (!chunks.has(n)) report('start',line);
+        done.add(n);
+      } else if (type==='content_block_delta') {
+        const c=chunks.get(n);
+        if (!c) report('start',line);
+        if (p.delta?.type==='input_json_delta') {
+          if (c && c.type!=='tool_use') report('packet',line);
+          if (!string(p.delta.partial_json)) report('packet',line);
+          if (c?.supplied && p.delta.partial_json) report('initial',line);
+        } else if (!simple.has(p.delta?.type) || c?.type==='tool_use') report('packet',line);
+      } else report('unsupported',line);
+    }
+    function responses(p,type,line) {
+      family('responses',line);
+      stamp(p.response?.id ?? p.response_id,line);
+      if (own(p,'sequence_number')) {
+        if (!valid(p.sequence_number) || (lastSequence!==null && p.sequence_number!==lastSequence+1)) report('sequence',line);
+        lastSequence=p.sequence_number;
+      }
+      if (type==='response.created') { start(line);return; }
+      if (type==='response.completed') {
+        completedAt=line;pastEnd=true;
+        const response=p.response;
+        if (response?.status && response.status!=='completed') report('stop',line);
+        if (!Array.isArray(response?.output)) {report('snapshot',line);return;}
+        for (const [position,item] of response.output.entries()) {
+          if (item?.type==='function_call') {
+            if (item.status && item.status!=='completed') report('stop',line);
+            snapshots.set(position,item);
+            link(ids,position,item.id,line);
+            link(callIds,position,item.call_id,line);
+          } else if (!['message','reasoning'].includes(item?.type)) report('unsupported',line);
+        }
+        return;
+      }
+      if (['response.failed','response.incomplete','response.cancelled','response.canceled'].includes(type)) {
+        report('stop',line); return;
+      }
+      if (/^response\.(?:in_progress|queued|content_part\.(?:added|done)|(?:output_text|reasoning_text|reasoning_summary_text|refusal)\.(?:delta|done)|output_text\.annotation\.added|reasoning_summary_part\.(?:added|done))$/.test(type)) return;
+      const n=p.output_index;
+      if (!valid(n)) {report('packet',line);return;}
+      if (done.has(n)) report('closed',line);
+      if (type==='response.output_item.added' || type==='response.output_item.done') {
+        const t=p.item;
+        if (!object(t)) {report('packet',line);return;}
+        if (items.has(n) && items.get(n)!==t.type) report('identity',line);
+        if (type.endsWith('.added') && (items.has(n)||seen.has(n))) report('identity',line);
+        items.set(n,t.type);
+        if (type.endsWith('.done')) done.add(n);
+        if (t.type!=='function_call') {
+          if (!['message','reasoning'].includes(t.type) || seen.has(n)) report('unsupported',line);
+          return;
+        }
+        if (t.status && type.endsWith('.done') && t.status!=='completed') report('stop',line);
+        if ((own(t,'arguments') || type.endsWith('.done')) && !string(t.arguments)) report('packet',line);
+        if (t.name!=null && !string(t.name)) report('packet',line);
+        link(ids,n,t.id,line);link(callIds,n,t.call_id,line);
+        seen.add(n);
+      } else if (type==='response.function_call_arguments.delta' || type==='response.function_call_arguments.done') {
+        if (items.has(n) && items.get(n)!=='function_call') report('identity',line);
+        if (argDone.has(n)) report('closed',line);
+        link(ids,n,p.item_id,line);
+        if (type.endsWith('.done')) argDone.add(n);
+        if (!string(type.endsWith('.done')?p.arguments:p.delta)) report('packet',line);
+        seen.add(n);
+      } else report('unsupported',line);
+    }
+    function onPacket(p,type,line,data,event) {
+      packets++;
+      if (boundary) report('multiple',line);
+      if (p===null) {boundary=true;return;}
+      if (pastEnd) report('closed',line);
+      if (p.error || type==='error') {report('stop',line);return;}
+      if (event && event!=='message' && p.type && p.type!==event) report('packet',line);
+      if (!string(type)) {report('packet',line);return;}
+      if (Array.isArray(p.choices)) {
+        if (type && type!=='message' && type!=='chat.completion.chunk') report('packet',line);
+        chat(p,line);
+      } else if (type.startsWith('response.')) responses(p,type,line);
+      else if (/^(?:message_|content_block_|ping$)/.test(type)) anthropic(p,type,line);
+      else report('unsupported',line);
+    }
+    const raw=reader.inspect(text,{onPacket,onUnknown:line=>report('field',line),provenance:true});
+    if (raw.cappedCalls) report('cap');
+    if (raw.warningCount) report('diagnostic');
+    if (!raw.calls.length || !packets) report('empty');
+    unique(ids);unique(callIds);
+    if (completedAt && snapshots.size!==raw.calls.length) report('snapshot',completedAt);
+    if (protocol==='messages') for (const i of chunks.keys()) if (!done.has(i)) report('open');
+    if (protocol==='chat' && choices.size===1 && seen.size && Math.max(...seen)!==seen.size-1) report('sequence');
+    for (const c of raw.calls) {
+      const line=c.trace[0]?.line || 0;
+      if (!c.named) report('name',line);
+      if (c.status!=='complete') report(c.status==='invalid'?'invalid':'open',line);
+      if (completedAt) {
+        const snap=snapshots.get(c.position);
+        if (!snap || snap.name!==c.name || snap.arguments!==c.raw) report('snapshot',completedAt);
+      }
+      let doc=null;
+      if (c.status==='complete') {
+        try {doc=exact.tree(c.raw);}
+        catch (err) {if (!(err instanceof RangeError)) throw err;report('limit',line);}
+      }
+      calls.push({call:c,doc});
+    }
+    calls.sort((a,b)=>a.call.position-b.call.position);
+    return {protocol:channels.includes(protocol)?protocol:null,calls,
+      issues:Array.from(issues,([code,line])=>({code,line})),stats:reader.shareSummary(raw)};
+  }
+  return {analyze};
+})(...(typeof module!=='undefined' && module.exports ? [require('./core.js'),require('./exact.js')] : [StreamLoom,LoomExact]));
+if (typeof module !== 'undefined' && module.exports) module.exports=LoomCapture;
+</script>
+<script>
+'use strict';
+// Compare multisets. Never infer tool-call identity from provider-generated
+// IDs, event timing or an arbitrary pairing of duplicate values.
+const LoomCompare = ((capture,exact)=>{
+  const columnLimit=4096, pathLimit=1500000, workLimit=2400000;
+  const inc = (map,k,v)=>map.set(k,(map.get(k)||0)+v);
+  const bucket = (m,k,make)=>{if (!m.has(k)) m.set(k,make());return m.get(k);};
+  const empty = ()=>({a:[],b:[]});
+  const esc = s=>s.replaceAll('~','~0').replaceAll('/','~1');
+  function point(node) {
+    if (!node) return 'missing';
+    if (node.kids) return node.type;
+    return node.type+'='+node.value;
+  }
+  function sample(doc,pointer) {
+    let n=doc.root;
+    if (pointer) for(const part of pointer.slice(1).split('/')) {
+      n=n.kids?.get(part.replaceAll('~1','/').replaceAll('~0','~'));
+      if (!n) break;
+    }
+    if (!n) return {missing:true,sign:'missing',text:''};
+    const text=n.kids?(n.type==='array'?'[ ]':'{ }'):doc.text.slice(n.at,n.end);
+    return {at:n.at,end:n.end,text,sign:point(n),type:n.type};
+  }
+  function sources(call,span) {
+    if (!span || span.missing) return [];
+    return call.origins.filter(s=>s.start<span.end && s.end>span.at)
+      .map(s=>({...s,start:Math.max(s.start,span.at),end:Math.min(s.end,span.end)}));
+  }
+  function groupBy(rows,pointers) {
+    const bins=new Map();
+    for (const side of ['a','b']) for (const row of rows[side]) {
+      const values=pointers.map(p=>sample(row.doc,p));
+      const k=JSON.stringify(values.map(v=>v.sign));
+      const bin=bucket(bins,k,()=>({...empty(),values}));
+      bin[side].push(row);
+    }
+    return [...bins.values()];
+  }
+
+  // Values of an individual field can balance while their combinations
+  // differ. Search subsets by cardinality, with a separate work budget.
+  // Equal full calls cancel for every projection, so longest examples don't
+  // force a large comparison if only a few calls changed.
+  function proof(groups,budget) {
+    const a=[],b=[];
+    for (const g of groups) {
+      const shared=Math.min(g.a.length,g.b.length);
+      a.push(...g.a.slice(shared));b.push(...g.b.slice(shared));
+    }
+    if (a.length!==b.length) return {status:'count',paths:[],checked:0};
+    if (!a.length) return {status:'equal',paths:[],checked:0};
+    const residual=[...a,...b],columns=new Map();
+    let length=0,checked=0,lower=1,stopped=false;
+    const stop = ()=>({status:'bounded',paths:[],checked,lower});
+    function add(node,path,i) {
+      if (stopped) return;
+      if (path) {
+        length+=path.length;
+        if (length>pathLimit || --budget.left<0) { stopped=true;return; }
+        const values=bucket(columns,path,()=>new Map());
+        if (columns.size>columnLimit) {stopped=true;return;}
+        values.set(i,point(node));
+      }
+      if (node.kids) for (const k of node.keys) {
+        add(node.kids.get(k),path+'/'+esc(k),i);
+        if (stopped) break;
+      }
+    }
+    for (const [i,row] of residual.entries()) {
+      add(row.doc.root,'',i);
+      if (stopped) return stop();
+    }
+
+    // Columns defining the same partition of the remaining rows add no
+    // information when used together. Keep the first actual pointer.
+    const distinct=[],partitions=new Set(),n=residual.length;
+    for (const [path,values] of columns) {
+      if ((budget.left-=n)<0) return stop();
+      const labels=new Map(),codes=[];
+      for (let i=0;i<n;i++) codes.push(bucket(labels,values.get(i),()=>labels.size));
+      if (labels.size<2) continue;
+      const token=codes.join(',');
+      if (partitions.has(token)) continue;
+      partitions.add(token);distinct.push({path,codes});
+    }
+    const chosen=[];
+    function seek(start,need) {
+      if (need) {
+        for(let i=start;i<=distinct.length-need;i++) {
+          chosen.push(distinct[i]);
+          const result=seek(i+1,need-1);
+          chosen.pop();
+          if (stopped || result) return result;
+        }
+        return null;
+      }
+      if ((budget.left-=n*chosen.length)<0) {stopped=true;return null;}
+      checked++;
+      const counts=new Map();
+      for(let i=0;i<n;i++) {
+        let code='';
+        for(const col of chosen) code+=String.fromCharCode(col.codes[i]);
+        inc(counts,code,i<a.length?1:-1);
+      }
+      for(const v of counts.values()) if(v!==0) return chosen.map(v=>v.path);
+      return null;
+    }
+    for (let size=1;size<=Math.min(8,distinct.length);size++) {
+      const paths=seek(0,size);
+      if(stopped) return stop();
+      if(paths) return {status:'minimum',paths,checked,columns:distinct.length};
+      lower=size+1;
+    }
+    return stop();
+  }
+  function compare(before,after) {
+    const a=capture.analyze(before),b=capture.analyze(after);
+    const groups=[],tools=[],pair={a,b,groups,tools};
+    if (a.issues.length || b.issues.length) {
+      return {...pair,verdict:'review',matched:null,onlyA:null,onlyB:null,numberMatched:null};
+    }
+    const names=new Map(),rounded=new Map(),lookup=new Map();
+    for (const side of ['a','b']) for (const [i,row] of pair[side].calls.entries()) {
+      const name=row.call.name, prefix=JSON.stringify(name)+':';
+      const signature=prefix+exact.key(row.doc);
+      inc(rounded,prefix+exact.key(row.doc,true),side==='a'?1:-1);
+      const t=bucket(names,name,()=>{
+        const rec={...empty(),name,groups:[],matched:0};
+        tools.push(rec);
+        return rec;
+      });
+      const g=bucket(lookup,signature,()=>{
+        const data={...empty(),name,index:groups.length};
+        groups.push(data);t.groups.push(data);
+        return data;
+      });
+      row.index=i;
+      row.group=g.index;
+      g[side].push(row);t[side].push(row);
+    }
+    let matched=0,numberMatched=a.calls.length;
+    const budget={left:workLimit};
+    for (const t of tools) {
+      for(const g of t.groups) t.matched+=Math.min(g.a.length,g.b.length);
+      t.proof=proof(t.groups,budget);
+      matched+=t.matched;
+    }
+    for(const value of rounded.values()) if (value>0) numberMatched-=value;
+    const onlyA=a.calls.length-matched,onlyB=b.calls.length-matched;
+    const verdict=onlyA || onlyB?'different':
+      a.calls.every((row,i)=>row.group===b.calls[i].group)?'same':'reordered';
+    return {...pair,verdict,matched,onlyA,onlyB,numberMatched};
+  }
+  function summary(pair) {
+    const side=s=>({events:s.stats.events,calls:s.stats.reportedCalls,
+      complete:s.stats.byStatus.complete,incomplete:s.stats.byStatus.incomplete,
+      invalid:s.stats.byStatus.invalid,diagnostics:s.stats.diagnostics,reviewReasons:s.issues.length});
+    const comparable=pair.verdict!=='review';
+    const proofs={count:0,single:0,joint:0,bounded:0,widestMinimum:0};
+    for(const t of pair.tools) {
+      const p=t.proof;
+      if(p.status==='minimum') {
+        proofs[p.paths.length===1?'single':'joint']++;
+        proofs.widestMinimum=Math.max(proofs.widestMinimum,p.paths.length);
+      } else if(p.status!=='equal') proofs[p.status]++;
+    }
+    return {format:'streamloom-comparison/1',verdict:pair.verdict,before:side(pair.a),after:side(pair.b),
+      matched:pair.matched,onlyBefore:pair.onlyA,onlyAfter:pair.onlyB,
+      additionalMatchesUsingNumber:comparable?pair.numberMatched-pair.matched:null,proofs:comparable?proofs:null};
+  }
+  function check(pair,ignoreOrder=false) {
+    return pair.verdict==='same'||(ignoreOrder && pair.verdict==='reordered');
+  }
+  return {compare,summary,check,groupBy,sources,sample,changes:exact.changes,proof,
+    limits:{columnLimit,pathLimit,workLimit}};
+})(...(typeof module!=='undefined' && module.exports ? [require('./capture.js'),require('./exact.js')] : [LoomCapture,LoomExact]));
+if(typeof module!=='undefined' && module.exports) module.exports=LoomCompare;
+</script>
+<script id="assets" type="application/json">{"parcel-chat":"data: {\"id\":\"demo_chat\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"demo\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"demo_0\",\"type\":\"function\",\"function\":{\"name\":\"find_parcel\",\"arguments\":\"{\\\"order\\\":{\\\"id\\\":90071992547409\"}},{\"index\":1,\"id\":\"demo_1\",\"type\":\"function\",\"function\":{\"name\":\"find_parcel\",\"arguments\":\"{\\\"order\\\":{\\\"id\\\":90071992547409\"}},{\"index\":2,\"id\":\"demo_2\",\"type\":\"function\",\"function\":{\"name\":\"opening_hours\",\"arguments\":\"{\\\"days\\\":[1,2],\\\"s\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"demo_chat\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"demo\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":2,\"function\":{\"arguments\":\"tore\\\":\\\"Dock 7\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"demo_chat\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"demo\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\"93},\\\"locker\\\":\\\"B07\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"demo_chat\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"demo\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"92},\\\"locker\\\":\\\"A14\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"demo_chat\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"demo\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n: end of synthetic stream\n","parcel-responses":"event: response.created\ndata: {\"type\":\"response.created\",\"response\":{\"id\":\"resp_example\",\"object\":\"response\",\"created_at\":0,\"status\":\"in_progress\",\"output\":[]},\"sequence_number\":0}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"id\":\"fc_0\",\"call_id\":\"slot_0\",\"name\":\"opening_hours\",\"status\":\"in_progress\",\"arguments\":\"\"},\"sequence_number\":1}\n\nevent: response.function_call_arguments.delta\ndata: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":0,\"item_id\":\"fc_0\",\"delta\":\"{\\\"store\\\":\\\"Dock\\\\u00207\",\"sequence_number\":2}\n\nevent: response.function_call_arguments.delta\ndata: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":0,\"item_id\":\"fc_0\",\"delta\":\"\\\",\\\"days\\\":[1.0,20e-1]}\",\"sequence_number\":3}\n\nevent: response.function_call_arguments.done\ndata: {\"type\":\"response.function_call_arguments.done\",\"output_index\":0,\"item_id\":\"fc_0\",\"arguments\":\"{\\\"store\\\":\\\"Dock\\\\u00207\\\",\\\"days\\\":[1.0,20e-1]}\",\"name\":\"opening_hours\",\"sequence_number\":4}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":0,\"item\":{\"type\":\"function_call\",\"id\":\"fc_0\",\"call_id\":\"slot_0\",\"name\":\"opening_hours\",\"status\":\"completed\",\"arguments\":\"{\\\"store\\\":\\\"Dock\\\\u00207\\\",\\\"days\\\":[1.0,20e-1]}\"},\"sequence_number\":5}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":1,\"item\":{\"type\":\"function_call\",\"id\":\"fc_1\",\"call_id\":\"slot_1\",\"name\":\"find_parcel\",\"status\":\"in_progress\",\"arguments\":\"\"},\"sequence_number\":6}\n\nevent: response.function_call_arguments.delta\ndata: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":1,\"item_id\":\"fc_1\",\"delta\":\"{\\\"locker\\\":\\\"B07\\\", \\\"order\\\":{\\\"id\\\":90071992547409\",\"sequence_number\":7}\n\nevent: response.function_call_arguments.delta\ndata: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":1,\"item_id\":\"fc_1\",\"delta\":\"93}}\",\"sequence_number\":8}\n\nevent: response.function_call_arguments.done\ndata: {\"type\":\"response.function_call_arguments.done\",\"output_index\":1,\"item_id\":\"fc_1\",\"arguments\":\"{\\\"locker\\\":\\\"B07\\\", \\\"order\\\":{\\\"id\\\":9007199254740993}}\",\"name\":\"find_parcel\",\"sequence_number\":9}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":1,\"item\":{\"type\":\"function_call\",\"id\":\"fc_1\",\"call_id\":\"slot_1\",\"name\":\"find_parcel\",\"status\":\"completed\",\"arguments\":\"{\\\"locker\\\":\\\"B07\\\", \\\"order\\\":{\\\"id\\\":9007199254740993}}\"},\"sequence_number\":10}\n\nevent: response.output_item.added\ndata: {\"type\":\"response.output_item.added\",\"output_index\":2,\"item\":{\"type\":\"function_call\",\"id\":\"fc_2\",\"call_id\":\"slot_2\",\"name\":\"find_parcel\",\"status\":\"in_progress\",\"arguments\":\"\"},\"sequence_number\":11}\n\nevent: response.function_call_arguments.delta\ndata: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":2,\"item_id\":\"fc_2\",\"delta\":\"{\\\"locker\\\":\\\"A14\\\", \\\"order\\\":{\\\"id\\\":90071992547409\",\"sequence_number\":12}\n\nevent: response.function_call_arguments.delta\ndata: {\"type\":\"response.function_call_arguments.delta\",\"output_index\":2,\"item_id\":\"fc_2\",\"delta\":\"92}}\",\"sequence_number\":13}\n\nevent: response.function_call_arguments.done\ndata: {\"type\":\"response.function_call_arguments.done\",\"output_index\":2,\"item_id\":\"fc_2\",\"arguments\":\"{\\\"locker\\\":\\\"A14\\\", \\\"order\\\":{\\\"id\\\":9007199254740992}}\",\"name\":\"find_parcel\",\"sequence_number\":14}\n\nevent: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"output_index\":2,\"item\":{\"type\":\"function_call\",\"id\":\"fc_2\",\"call_id\":\"slot_2\",\"name\":\"find_parcel\",\"status\":\"completed\",\"arguments\":\"{\\\"locker\\\":\\\"A14\\\", \\\"order\\\":{\\\"id\\\":9007199254740992}}\"},\"sequence_number\":15}\n\nevent: response.completed\ndata: {\"type\":\"response.completed\",\"response\":{\"id\":\"resp_example\",\"object\":\"response\",\"created_at\":0,\"status\":\"completed\",\"output\":[{\"type\":\"function_call\",\"id\":\"fc_0\",\"call_id\":\"slot_0\",\"name\":\"opening_hours\",\"status\":\"completed\",\"arguments\":\"{\\\"store\\\":\\\"Dock\\\\u00207\\\",\\\"days\\\":[1.0,20e-1]}\"},{\"type\":\"function_call\",\"id\":\"fc_1\",\"call_id\":\"slot_1\",\"name\":\"find_parcel\",\"status\":\"completed\",\"arguments\":\"{\\\"locker\\\":\\\"B07\\\", \\\"order\\\":{\\\"id\\\":9007199254740993}}\"},{\"type\":\"function_call\",\"id\":\"fc_2\",\"call_id\":\"slot_2\",\"name\":\"find_parcel\",\"status\":\"completed\",\"arguments\":\"{\\\"locker\\\":\\\"A14\\\", \\\"order\\\":{\\\"id\\\":9007199254740992}}\"}]},\"sequence_number\":16}\n\n: end of synthetic stream\n","parcel-messages":"event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"type\":\"message\",\"id\":\"msg_demo\",\"role\":\"assistant\",\"model\":\"demo\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":0,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"example_0\",\"name\":\"opening_hours\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"store\\\":\\\"Dock\\\\u00207\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"\\\",\\\"days\\\":[1.0,20e-1]}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"example_1\",\"name\":\"find_parcel\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"locker\\\":\\\"B07\\\", \\\"order\\\":{\\\"id\\\":90071992547409\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"92}}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":1}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":2,\"content_block\":{\"type\":\"tool_use\",\"id\":\"example_2\",\"name\":\"find_parcel\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":2,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"locker\\\":\\\"A14\\\", \\\"order\\\":{\\\"id\\\":90071992547409\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":2,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"93}}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":2}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":0}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n: end of synthetic stream\n","parcel-cut":"event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"type\":\"message\",\"id\":\"msg_demo\",\"role\":\"assistant\",\"model\":\"demo\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":0,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"example_0\",\"name\":\"opening_hours\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"store\\\":\\\"Dock\\\\u00207\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"\\\",\\\"days\\\":[1.0,20e-1]}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"example_1\",\"name\":\"find_parcel\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"locker\\\":\\\"B07\\\", \\\"order\\\":{\\\"id\\\":90071992547409\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"93}}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":1}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":2,\"content_block\":{\"type\":\"tool_use\",\"id\":\"example_2\",\"name\":\"find_parcel\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":2,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"locker\\\":\\\"A14\\\", \\\"order\\\":{\\\"id\\\":90071992547409\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":2,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"92}}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":2}\n","studio-chat":"data: {\"id\":\"demo_chat\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"demo\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"demo_0\",\"type\":\"function\",\"function\":{\"name\":\"find_slot\",\"arguments\":\"{\\\"studio\\\":\\\"Pine\\\",\\\"light\\\"\"}},{\"index\":1,\"id\":\"demo_1\",\"type\":\"function\",\"function\":{\"name\":\"find_slot\",\"arguments\":\"{\\\"studio\\\":\\\"Pine\\\",\\\"light\\\"\"}},{\"index\":2,\"id\":\"demo_2\",\"type\":\"function\",\"function\":{\"name\":\"find_slot\",\"arguments\":\"{\\\"studio\\\":\\\"Lake\\\",\\\"light\\\"\"}},{\"index\":3,\"id\":\"demo_3\",\"type\":\"function\",\"function\":{\"name\":\"find_slot\",\"arguments\":\"{\\\"studio\\\":\\\"Lake\\\",\\\"light\\\"\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"demo_chat\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"demo\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":3,\"function\":{\"arguments\":\":\\\"hard\\\",\\\"time\\\":\\\"10:00\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"demo_chat\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"demo\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":2,\"function\":{\"arguments\":\":\\\"soft\\\",\\\"time\\\":\\\"14:00\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"demo_chat\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"demo\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":1,\"function\":{\"arguments\":\":\\\"hard\\\",\\\"time\\\":\\\"14:00\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"demo_chat\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"demo\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\":\\\"soft\\\",\\\"time\\\":\\\"10:00\\\"}\"}}]},\"finish_reason\":null}]}\n\ndata: {\"id\":\"demo_chat\",\"object\":\"chat.completion.chunk\",\"created\":0,\"model\":\"demo\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n: end of synthetic stream\n","studio-messages":"event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"type\":\"message\",\"id\":\"msg_demo\",\"role\":\"assistant\",\"model\":\"demo\",\"content\":[],\"stop_reason\":null,\"stop_sequence\":null,\"usage\":{\"input_tokens\":0,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"tool_use\",\"id\":\"example_0\",\"name\":\"find_slot\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"studio\\\":\\\"Pine\\\",\\\"light\\\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\":\\\"soft\\\",\\\"time\\\":\\\"14:00\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"tool_use\",\"id\":\"example_1\",\"name\":\"find_slot\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"studio\\\":\\\"Pine\\\",\\\"light\\\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\":\\\"hard\\\",\\\"time\\\":\\\"10:00\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":1}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":2,\"content_block\":{\"type\":\"tool_use\",\"id\":\"example_2\",\"name\":\"find_slot\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":2,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"studio\\\":\\\"Lake\\\",\\\"light\\\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":2,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\":\\\"soft\\\",\\\"time\\\":\\\"10:00\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":2}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":3,\"content_block\":{\"type\":\"tool_use\",\"id\":\"example_3\",\"name\":\"find_slot\",\"input\":{}}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":3,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"studio\\\":\\\"Lake\\\",\\\"light\\\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":3,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\":\\\"hard\\\",\\\"time\\\":\\\"14:00\\\"}\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":3}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\",\"stop_sequence\":null},\"usage\":{\"output_tokens\":0}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n: end of synthetic stream\n"}</script>
+<script>
+'use strict';
+(()=>{
+  const get=id=>document.getElementById(id), api=LoomCompare;
+  const examples=JSON.parse(get('assets').textContent);
+  const demos={parcel:['parcel-chat','parcel-messages'],fixed:['parcel-chat','parcel-responses'],
+    cut:['parcel-chat','parcel-cut'],studio:['studio-chat','studio-messages']};
+  const fit=(s,n=72)=>s.length>n?s.slice(0,n-1)+'…':s;
+  const el=(tag,text,cls)=>{
+    const node=document.createElement(tag);
+    if(tag==='pre')node.tabIndex=0;
+    if(text!==undefined) node.textContent=text;
+    if(cls) node.className=cls;
+    return node;
+  };
+  const btn=(name,fn,cls)=>{
+    const b=el('button',name,cls);
+    b.type='button';b.onclick=fn;
+    return b;
+  };
+  const set=(id,s)=>{get(id).textContent=s;};
+  const press=(b,yes)=>b.setAttribute('aria-pressed',String(yes));
+  let zh=/-zh$|^#zh$/.test(location.hash)||(!location.hash && /^zh/i.test(navigator.language));
+  const t=(en,cn)=>zh?cn:en;
+  let mode='',scene='parcel',files=[],pair=null,tool=null,selected=[];
+  let leftChoice=0,rightChoice=0,part=0;
+  const modal=get('modal'),body=get('body');
+  let dialogSequence=0;
+  function openBox(title,content) {
+    set('modalTitle',title);
+    body.replaceChildren(content);
+    modal.showModal();modal.scrollTop=0;
+  }
+  // A queued close event can arrive after the next dialog is open.
+  // It must never discard the new editor or its in-progress file reads.
+  modal.addEventListener('close',()=>{
+    if(modal.open) return;
+    dialogSequence++;
+    body.replaceChildren();
+  });
+  get('close').onclick=()=>modal.close();
+  function download(name,text) {
+    const url=URL.createObjectURL(new Blob([text],{type:'application/json;charset=utf-8'}));
+    const link=el('a'); link.href=url;link.download=name;
+    document.body.append(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }
+  function toggle(active) {
+    mode=active;
+    const comparing=mode==='compare';
+    get('compare').hidden=!comparing;get('single').hidden=comparing;
+    press(get('goCompare'),comparing);press(get('goInspect'),!comparing);
+    if(comparing) {
+      if(!pair) loadExample(scene);
+      else render();
+    }
+  }
+  const switchTo=next=>{
+    toggle(next);
+    get(next==='compare'?'goCompare':'goInspect').focus();
+  };
+  get('goCompare').onclick=get('tryDiff').onclick=()=>switchTo('compare');
+  get('goInspect').onclick=()=>switchTo('inspect');
+  get('lang').onclick=()=>{zh=!zh;translate();toggle(mode);};
+  get('exportBtn').onclick=()=>download('streamloom-comparison.json',JSON.stringify(api.summary(pair),null,2)+'\n');
+  get('wipe').onclick=()=>{loadExample('parcel');get('parcel').focus();};
+  get('which').onchange=()=>{choose(+get('which').value);paintTool();};
+  get('restore').onclick=()=>{selected=tool.proof.paths.slice();paintColumns();paintTable();get('field-0')?.focus();};
+  function loadExample(name) {
+    const [a,b]=demos[name];
+    stage(name,[examples[a],examples[b]]);
+  }
+  for(const b of document.querySelectorAll('[data-case]'))b.onclick=()=>loadExample(b.dataset.case);
+  function stage(name,inputs) {
+    const data=api.compare(...inputs);
+    files=inputs;scene=name;pair=data;
+    tool=null;
+    if (pair.tools.length) choose(Math.max(0,pair.tools.findIndex(x=>x.proof.status!=='equal')));
+    render();
+  }
+
+  function selectOptions(select,items,selected,display) {
+    select.replaceChildren(...items.map((item,i)=>{
+      const o=el('option',display(item,i));o.value=i;return o;
+    }));
+    if (items.length) select.value=selected;
+    select.disabled=items.length<2;
+  }
+  // Pick an illustrative contrast while holding other displayed fields
+  // constant. The comparison itself uses counts, never this pairing.
+  function choose(i) {
+    tool=pair.tools[i];selected=tool.proof.paths.slice();
+    const deficit=tool.groups.find(g=>g.a.length>g.b.length);
+    const excess=tool.groups.filter(g=>g.b.length>g.a.length);
+    leftChoice=deficit?tool.a.indexOf(deficit.a[0]):0;
+    rightChoice=excess.length?tool.b.indexOf(excess[0].b[0]):0;
+    if(deficit && excess.length && selected.length>=2) {
+      const paths=selected.slice(0,-1);
+      const left=paths.map(p=>api.sample(tool.a[leftChoice].doc,p).sign);
+      const same=excess.find(g=>paths.every((p,k)=>api.sample(g.b[0].doc,p).sign===left[k]));
+      if(same)rightChoice=tool.b.indexOf(same.b[0]);
+    }
+    part=0;
+  }
+  function render() {
+    const V=pair.verdict,review=V==='review';
+    const title={
+      parcel:t('Right parcels, wrong lockers?','包裹送对柜子了吗？'),
+      fixed:t('Same calls, different order','调用一致，顺序变了'),
+      studio:t('Do the four bookings match?','四次预约真的一样吗？'),
+      cut:t('Did the last call finish?','最后一次调用结束了吗？'),
+      own:t('Compare tool calls','对照工具调用')
+    }[scene];
+    const leads={
+      parcel:t('Each list has the same parcels and lockers. Check how they are paired.','两边的包裹编号、柜号都相同。把它们放在一起核对。'),
+      fixed:t('The two parcels go to the right lockers. The hours lookup moved from last to first.','两件包裹都找对了柜子。营业时间查询从最后一项换到了第一项。'),
+      studio:t('Try removing any one field. The two schedules will appear identical.','试着去掉任意一个字段，两份排期就会看起来完全相同。'),
+      cut:t('The last argument is valid JSON, but its closing event never dispatched.','最后一条参数是完整的 JSON，关闭事件却没有发出。'),
+      own:t('Compare the observed client functions in one response per side.','每边放一份回答，核对流里出现的客户端函数和参数。')
+    };
+    set('headline',title);set('lede',leads[scene]);
+    for(const button of document.querySelectorAll('[data-case]'))press(button,button.dataset.case===scene);
+    get('wipe').hidden=scene!=='own';
+    const top=get('overview');
+    top.replaceChildren();
+    for(const [i,side] of [pair.a,pair.b].entries()){
+      const pill=i?'B':'A',stats=side.stats;
+      const names={chat:'Chat Completions',messages:'Anthropic Messages',responses:'OpenAI Responses'};
+      const item=btn('',()=>source(i), 'captureBox '+(i?'b':'a'));
+      item.id='inspect'+pill;
+      const text=el('span',undefined,'captureText');
+      text.append(el('b',names[side.protocol]||t('Unknown format','格式未知')),el('small',t(
+        stats.events+' events · '+stats.byStatus.complete+' of '+stats.reportedCalls+' closed',
+        stats.events+' 个事件 · 完整调用 '+stats.byStatus.complete+' / '+stats.reportedCalls)));
+      const icon=el('span','↗','tail');
+      icon.setAttribute('aria-hidden','true');
+      item.append(el('span',t('Read capture','查看日志'),'sr'),el('span',pill,'chip'),text,icon);
+      top.append(item);
+    }
+    const score=el('div',undefined,'score '+V);
+    score.id='outcome';score.setAttribute('role','status');
+    const name={different:t('Different calls','调用有差异'),same:t('Same calls and order','调用、顺序一致'),
+      reordered:t('Reordered','仅顺序变化'),review:t('Review needed','需要复核')}[V];
+    score.append(el('b',name));
+    if(!review){
+      const value=el('span',undefined,'fraction');
+      value.append(el('strong',pair.matched),el('small',' / '+Math.max(pair.a.calls.length,pair.b.calls.length)));
+      score.append(value,el('small',t('exact matches','完全匹配')));
+    }else score.append(el('span',t('Match count withheld','暂停计算匹配数')));
+    top.append(score);
+    get('analysis').hidden=review;
+    get('review').hidden=!review;
+    get('toolpick').hidden=review;
+    set('meaning',t('Only observed client function calls are compared. Names and JSON values count. Generated IDs, timing and assistant text are excluded. No tool runs here.',
+      '仅对照日志中可见的客户端函数名及 JSON 参数。忽略自动生成的调用 ID、耗时和助手正文。不会执行任何工具。'));
+    if(review) {
+      for(const id of ['delta','matrix','fields','which','pickA','pickB','toolCount','matchStatus','pairHint']) get(id).replaceChildren();
+      selected=[];showReview();return;
+    }
+    get('review').replaceChildren();
+    selectOptions(get('which'),pair.tools,pair.tools.indexOf(tool),item=>fit(item.name,80));
+    paintTool();
+  }
+  function paintTool() {
+    const p=tool.proof;
+    set('toolCount',t('Exact matches','完全匹配')+' '+tool.matched+' / '+Math.max(tool.a.length,tool.b.length)+'  ·  A × '+tool.a.length+'   B × '+tool.b.length);
+    const k=p.paths.length;
+    set('proofTitle',p.status==='minimum'?t(k===1?'One field reveals the change':'It takes '+k+' fields','至少看 '+k+' 个字段才能发现差异'):
+      p.status==='equal'?t('Same names and values','函数名与参数一致'):
+      p.status==='count'?t('The number of calls changed','调用数量不同'):t('Arguments differ','参数有变化'));
+    set('proofTip',p.status==='minimum'?(k>1?t('Switch off any field to check the remaining totals.','点掉任意字段，看看剩下的统计能否发现差异。'):t('Compare the counts for this JSON Pointer.','根据这条 JSON Pointer 核对参数出现的次数。')):
+      p.status==='equal'?t('Rows group identical arguments, including repeated calls.','按参数值分组，同时保留重复次数。'):
+      p.status==='count'?t('The count alone proves a difference, even without inspecting the arguments.','只看出现次数已经能发现差异。'):
+      t('The exact counts differ. The field search reached its limit before proving a minimum.','精确计数有差异。字段搜索达到上限，尚不能确认最少要看几个字段。'));
+    get('restore').hidden=k===0;
+    paintColumns();paintTable();
+    for(const s of ['A','B']){
+      const entries=tool[s.toLowerCase()];
+      const sel=get('pick'+s);
+      selectOptions(sel,entries,s==='A'?leftChoice:rightChoice,r=>t('Call ','调用 ')+(r.index+1));
+      sel.onchange=()=>{if(s==='A')leftChoice=+sel.value;else rightChoice=+sel.value;part=0;paintDetail();};
+    }
+    paintDetail();
+  }
+  function paintColumns(){
+    const box=get('fields');box.replaceChildren();
+    box.hidden=tool.proof.paths.length===0;
+    for(const [i,path] of tool.proof.paths.entries()){
+      const label=path==='/'?t('/ (empty key)','/（空键）'):path;
+      const action=btn('',()=>{
+        selected=tool.proof.paths.filter(k=>selected.includes(k)!==(k===path));
+        paintColumns();paintTable();get('field-'+i).focus();
+      },'field');
+      action.id='field-'+i;action.title=path;
+      const active=selected.includes(path);
+      press(action,active);
+      const icon=el('span',active?'✓':'+');icon.setAttribute('aria-hidden','true');
+      action.append(icon,el('bdi',fit(label)));
+      box.append(action);
+    }
+    get('restore').hidden=tool.proof.paths.length===0;
+    get('restore').disabled=selected.length===tool.proof.paths.length;
+  }
+  function preview(value) {
+    if (value.missing) return t('absent','字段缺失');
+    if (value.type==='object')return t('object','对象');
+    if (value.type==='array') return t('array','数组');
+    return fit(value.type==='string'?JSON.stringify(JSON.parse(value.text)):value.text,52);
+  }
+  function paintTable() {
+    const proof=tool.proof.status;
+    const scanning=proof==='minimum'||proof==='count';
+    const rows=scanning?api.groupBy(tool,selected):tool.groups.map(g=>({...g,values:[]}));
+    const matched=rows.reduce((sum,g)=>sum+Math.min(g.a.length,g.b.length),0);
+    const total=Math.max(tool.a.length,tool.b.length);
+    const balanced=matched===total;
+    get('matchStatus').className=balanced?'balanced':'unbalanced';
+    const visible=t('Matched with this selection','按当前字段匹配');
+    set('matchStatus',(scanning?visible:t('Exact matches','完全匹配'))+'   '+matched+' / '+total+(balanced && matched!==tool.matched?t(' · difference hidden',' · 差异被隐藏'):''));
+    const container=get('matrix');
+    const table=el('table');
+    const head=table.createTHead().insertRow();
+    const one=!selected.length;
+    const labels=one?[scanning?t('All calls','全部调用'):t('Argument group','参数分组')]:selected;
+    for(const key of labels.concat(['A','B'])) {
+      const th=el('th',fit(key,40));th.scope='col';th.title=key;head.append(th);
+    }
+    const body=table.createTBody();
+    for(const [i,g] of rows.entries()){
+      const tr=body.insertRow();
+      if(one)tr.insertCell().textContent=scanning?t('No filter','不分字段'):t('Group ','组 ')+(i+1);
+      else for(const value of g.values) {
+        const td=tr.insertCell(),shown=preview(value);
+        td.append(el('bdi',shown));
+        td.className=value.missing?'absent':'';
+      }
+      for(const s of ['a','b']){
+        const td=tr.insertCell();
+        if(!g[s].length) td.append(el('span','0','zero'));
+        else{
+          const pick=btn(g[s].length,()=>{
+            const next=tool[s].indexOf(g[s][0]);
+            if(s==='a')leftChoice=next;else rightChoice=next;
+            const counterpart=s==='a'?'b':'a';
+            if(g[counterpart].length){
+              const k=tool[counterpart].indexOf(g[counterpart][0]);
+              if(s==='a') rightChoice=k;else leftChoice=k;
+            }
+            get('pickA').value=leftChoice;get('pickB').value=rightChoice;
+            part=0;paintDetail();
+            get('detailTitle').focus();
+          },'cell '+s);
+          pick.setAttribute('aria-label',t('Inspect the first of '+g[s].length+' calls in row ','查看本格 '+g[s].length+' 次调用中的第一次，第 ')+(i+1)+t(', side ',' 行，')+s.toUpperCase());
+          td.append(pick);
+        }
+      }
+    }
+    table.setAttribute('aria-labelledby','proofTitle');
+    container.replaceChildren(table);
+    container.classList.toggle('wide',selected.length>2);
+    container.tabIndex=0;
+    container.setAttribute('role','region');
+    container.setAttribute('aria-label',t('Occurrences by field','字段组合出现次数'));
+    set('matrixNote',t('A and B show occurrence counts. Select a count to inspect its first example.','A、B 表示出现次数。点数字查看对应的第一条记录。'));
+  }
+  function diffText(a,b) {
+    const view=el('code',undefined,'token');
+    if(a==null) {view.textContent=t('Absent','缺失');return view;}
+    if(b==null || a===b || a.length>3000 || b.length>3000){view.textContent=fit(a,160);return view;}
+    let l=0,r=0;
+    while(l<a.length && a[l]===b[l])l++;
+    while(r<a.length-l && r<b.length-l && a.at(-1-r)===b.at(-1-r))r++;
+    if(l>0 && /[\uD800-\uDBFF]/.test(a[l-1]))l--;
+    if(r>0 && /[\uDC00-\uDFFF]/.test(a[a.length-r]))r--;
+    const middle=a.slice(l,a.length-r);
+    view.append((l>46?'…':'')+a.slice(Math.max(0,l-46),l),el('mark',fit(middle,70)),fit(a.slice(a.length-r),46));
+    return view;
+  }
+  function paintDetail() {
+    const a=tool.a[leftChoice],b=tool.b[rightChoice],box=get('delta');
+    box.replaceChildren();
+    const diff=a&&b?api.changes(a.doc,b.doc):null;
+    const item=diff?.examples[part];
+    const button=get('swapField');
+    button.hidden=!(diff && diff.examples.length>1);
+    if(!button.hidden){
+      button.textContent=t('Next edit ','下一处 ')+(part+1)+' / '+diff.examples.length+' →';
+      button.onclick=()=>{part=(part+1)%diff.examples.length;paintDetail();};
+    }
+    set('detailTitle',item?.collision?t('One digit disappears','消失的那一位'):
+      item?t('Inspect a field','查看字段变化'):diff?t('Same arguments','两条参数一致'):t('Only one side','只在单侧出现'));
+    get('detailTitle').tabIndex=-1;
+    const only=t('Inspect a captured call on one side.','只在一侧记录到了该函数。');
+    const tip=t('Select any two calls to inspect. They are not linked by ID.','可任选两条调用比较。两者没有按 ID 关联。');
+    set('pairHint',diff?tip:only);
+    if(item){
+      const label=el('div',undefined,'path');
+      const code=el('code',fit(item.pointer,88));code.title=item.pointer;label.append(code);
+      const info=el('small',diff.total+t(' edits',' 处差异'));
+      if(diff.total>diff.examples.length) info.append(t(' · showing ',' · 展示 ')+diff.examples.length);
+      label.append(info);box.append(label);
+    }
+    for (const [i,row] of [a,b].entries()) {
+      if(!row)continue;
+      const span=item?(i?item.right:item.left):api.sample(row.doc,'');
+      const other=item?(i?item.left:item.right):null;
+      const refs=api.sources(row.call,span);
+      const block=el('div',undefined,'valueLine '+(i?'b':'a'));
+      const letter=i?'B':'A';
+      const value=diffText(item?span?.text:row.call.raw,item?other?.text:null);
+      block.append(el('span',letter,'badge'),value);
+      if(refs.length) {
+        const first=refs[0].line,last=refs.at(-1).lastLine;
+        const jump=btn(t('Line ','行 ')+first+(last!==first?' … '+last:'')+' ↗',()=>source(i,row,span,refs),'jump');
+        jump.id=i?'jumpB':'jumpA';block.append(jump);
+      }
+      box.append(block);
+    }
+    const tipbox=el('div',undefined,item?.collision?'explain alert':'explain');
+    if (item?.collision){
+      tipbox.append(el('b',t('Both become the same JS Number','转成 JS Number 后，两者相同')),el('code',item.number));
+      if(pair.numberMatched>pair.matched)tipbox.append(el('p',t('Using Number would add '+(pair.numberMatched-pair.matched)+' false matches across the captures.','用普通数字比较会多算 '+(pair.numberMatched-pair.matched)+' 次匹配。')));
+    }else if(pair.verdict==='reordered') {
+      tipbox.append(el('b',t('Order matters by default','默认检查顺序')));
+      const rank=pair.a.calls.findIndex((r,j)=>r.group!==pair.b.calls[j].group);
+      tipbox.append(el('p',t('Different from position '+(rank+1)+'. Compare as unordered only for independent calls.','从第 '+(rank+1)+' 个位置起顺序不同。只有当调用互不依赖时，才适合忽略顺序。')));
+    }else{
+      tipbox.append(el('p',t('Open a line to see the stream fragments behind the value. The full comparison always includes every field.','点行号查看组成参数的片段。上方总分始终按全部字段核算。')));
+    }
+    box.append(tipbox);
+  }
+  function source(i,row=null,span=null,refs=[]) {
+    dialogSequence++;
+    const s=files[i].replace(/\r\n?/g,'\n'),lines=s.split('\n'),section=el('div');
+    const label=(i?'B':'A')+' · '+t('Source events','原始事件');
+    const menu=el('div',undefined,'originMenu');
+    const idx=el('p',undefined,'muted small');
+    const raw=el('pre',undefined,'events');raw.tabIndex=0;
+    const fragment=el('pre',undefined,'snippet');fragment.hidden=!row||!span;
+    if(row)section.append(el('p',fit(row.call.name,100),'mono'));
+    const pageSize=12;
+    function focus(n) {
+      const v=refs[n];
+      menu.replaceChildren();
+      if(!v){idx.textContent=t('The capture is shown only in this tab.','只在当前标签页显示原始日志。');raw.textContent=s;return;}
+      const first=Math.floor(n/pageSize)*pageSize;
+      if(first)menu.append(btn('←',()=>focus(first-1)));
+      refs.slice(first,first+pageSize).forEach((ref,k)=>{
+        const button=btn(t('Event ','事件 ')+ref.event+' · L'+ref.line,()=>focus(first+k),'originEvent');
+        press(button,first+k===n);menu.append(button);
+      });
+      if(refs.length>first+pageSize) menu.append(btn('→',()=>focus(first+pageSize)));
+      raw.replaceChildren();
+      for(let j=Math.max(1,v.line-1);j<=Math.min(lines.length,v.lastLine+1);j++){
+        const line=el('div',undefined,j>=v.line&&j<=v.lastLine?'picked':'');
+        line.append(el('span',String(j)),lines[j-1]);raw.append(line);
+      }
+      const text=row.call.raw;
+      fragment.replaceChildren(text.slice(span.at,v.start),el('mark',text.slice(v.start,v.end)),text.slice(v.end,span.end));
+      idx.textContent=t('Fragment '+(n+1)+' of '+refs.length+' · highlighted in the decoded argument. Each line below shows the original SSE data.',
+        '第 '+(n+1)+' / '+refs.length+' 段。上方高亮显示已解码参数中对应的片段，下方是日志原文。');
+      if(modal.open){menu.querySelector('[aria-pressed="true"]')?.focus();raw.scrollTop=0;}
+    }
+    focus(0);
+    section.append(menu,fragment,idx,raw);
+    if(refs.length) {
+      const details=el('details');
+      details.append(el('summary',t('Full capture','完整日志')));
+      details.ontoggle=()=>{if(details.open && details.children.length===1) details.append(el('pre',s));};
+      section.append(details);
+    }
+    openBox(label,section);
+  }
+  const explanations={
+    choices:['Multiple completion choices. Compare one answer per side.','检测到多个候选回答，每侧请只保留一个。'],
+    mixed:['Mixed providers in one capture.','一份日志中包含多种协议。'],
+    multiple:['Several response identities or boundaries.','检测到多份响应或多个结束边界。'],
+    closed:['Events followed an already closed call or answer.','调用或回答结束后仍出现数据。'],
+    field:['An unrecognized SSE field or payload was skipped.','跳过了无法识别的 SSE 字段或内容。'],
+    unsupported:['Only client function calls are supported. An unsupported event could affect the result.','只支持客户端函数调用。存在未支持的事件，可能影响结果。'],
+    cap:['Only the first 200 calls can be read.','超出 200 次调用上限。'],
+    start:['A content block has no corresponding start event.','缺少对应的内容块起始事件。'],
+    snapshot:['The completed response does not confirm the captured calls.','最终回答中的调用与日志不符。'],
+    initial:['Both initial input and streamed text supplied arguments.','初始输入和后续片段都提供了参数。'],
+    diagnostic:['A diagnostic was recorded. Inspect this stream on its own.','存在解析提示，可在单份检查中查看。'],
+    empty:['No supported tool calls.','没有找到支持的工具调用。'],
+    invalid:['Invalid JSON arguments or conflicting data.','JSON 参数无效或存在冲突。'],
+    name:['Missing function name.','缺少函数名。'],
+    packet:['A required event field is missing or ill-formed.','事件字段缺失或格式不正确。'],
+    open:['A call or content block lacks closing evidence.','缺少调用或内容块的结束事件。'],
+    identity:['A call identifier or its position is inconsistent.','日志中的调用标识或位置不一致。'],
+    sequence:['A gap or duplicate appears in the recorded sequence.','序号存在缺失或重复。'],
+    stop:['The provider reported a stop or a failed response.','接口报告了中断或失败。'],
+    limit:['More than 96 levels or 1,024 exponent digits.','超过 96 层嵌套或指数超过 1,024 位。']
+  };
+  function showReview(){
+    const r=get('review');
+    r.replaceChildren(el('h2',t('Check the evidence first','先确认调用是否完整')));
+    if(scene==='cut') r.append(el('p',t('B ends in a single newline. SSE needs a blank line to dispatch the final stop. Choose “Correct lockers” to see the complete call set.',
+      'B 只以一个换行符结尾。SSE 需要空行才能发出最后一条结束事件。点「修好柜号」查看完整调用组。')));
+    for (const [i,side] of [pair.a,pair.b].entries()){
+      if(!side.issues.length) continue;
+      const list=el('ul');
+      for(const v of side.issues){
+        list.append(el('li',(i?'B':'A')+(v.line?' · L'+v.line:'')+'  '+t(...explanations[v.code])));
+      }
+      r.append(list,btn(t('Read stream ','查看日志 ')+(i?'B':'A'),()=>source(i)));
+    }
+  }
+  get('importBtn').onclick=()=>{
+    const gen=++dialogSequence,root=el('div');
+    const note=el('p',t('One UTF-8 SSE response per side. Keep the blank lines between events. Each side accepts up to 500,000 UTF-16 code units.',
+      '每侧放一份 UTF-8 编码的 SSE 响应，保留事件间空行。每份最多 500,000 个 UTF-16 单元。'));
+    const columns=el('div',undefined,'inputs');
+    const run=btn(t('Compare calls','开始比较'),()=>{
+      try {
+        const values=sides.map(x=>x.value);
+        if (values.some(s=>s.includes('\0')||!s.trim()||s.length>StreamLoom.LIMIT)) throw Error();
+        stage('own',values);
+        modal.close();
+        get('importBtn').focus();
+      } catch {
+        message.textContent=t('Choose two non-empty SSE texts within the size limit.','请提供两份长度合规、非空的 SSE 日志。');
+      }
+    },'primary');
+    run.id='apply';
+    const message=el('p',undefined,'error');
+    message.setAttribute('role','status');
+    const loading=[false,false];
+    const sides=['A','B'].map((tag,i)=>{
+      const box=el('div');
+      const title=el('label',tag+' · '+t('Response','响应日志'));
+      const file=el('input'),entry=el('textarea');
+      file.type='file';file.id='file'+tag;file.accept='.txt,.sse,.log,text/plain,text/event-stream';
+      file.setAttribute('aria-label',t('Choose file ','选择文件 ')+tag);
+      entry.id='input'+tag;title.htmlFor=entry.id;entry.spellcheck=false;
+      entry.autocapitalize='off';entry.autocomplete='off';entry.setAttribute('autocorrect','off');
+      entry.placeholder=t('Paste data: … lines here','在这里粘贴 data: …');
+      if(scene==='own')entry.value=files[i];
+      let ticket=0;
+      function pending(v){
+        loading[i]=v;run.disabled=loading.some(Boolean);
+      }
+      entry.oninput=()=>{ticket++;pending(false);message.textContent='';};
+      file.onchange=async()=>{
+        const f=file.files[0];file.value='';
+        if(!f)return;
+        const id=++ticket;pending(true);
+        entry.value='';
+        try {
+          if (f.size>StreamLoom.LIMIT*3+3) throw Error();
+          const text=new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer());
+          if (gen!==dialogSequence || id!==ticket) return;
+          if (text.includes('\0') || text.length>StreamLoom.LIMIT) throw Error();
+          entry.value=text;message.textContent='';
+        }catch {
+          if(gen===dialogSequence && id===ticket)message.textContent=tag+' · '+t('Check the file size and UTF-8 encoding.','请检查文件大小与 UTF-8 编码。');
+        }finally{if(ticket===id) pending(false);}
+      };
+      box.append(title,file,entry);
+      columns.append(box);
+      return entry;
+    });
+    root.append(note,columns,message,run);
+    openBox(t('Compare two local captures','比较两份本地日志'),root);
+    sides[0].focus();
+  };
+  get('helpBtn').onclick=()=>{
+    dialogSequence++;
+    const copy=el('div');
+    const sections=[
+      ['What counts as a match?','什么算匹配？',
+       'A function name and the entire argument object must agree. Repeated calls count separately. JSON property order and numeric spelling may change. Array order, string contents and value types must agree.',
+       '函数名和整个参数对象都相同才算匹配，重复调用逐次计数。对象键顺序和数字写法可以不同。数组顺序、字符串内容、值类型都要一致。'],
+      ['What about call order?','调用顺序怎么判定？',
+       'Order follows tool index, output index or content block index. It is reported separately from value matching. Delivery order and generated reference IDs can differ.',
+       '顺序由工具序号、输出序号或内容块序号确定。顺序变化和参数变化单独报告。事件到达顺序和自动分配的标识可以不同。'],
+      ['Why combine fields?','为什么要组合字段？',
+       'Pick a function and turn off a field. The table counts the remaining combinations, including missing fields. The smallest distinguishing set is proven by trying smaller sets first. If search stops early, exact counts still stand and no minimum is claimed.',
+       '选一个函数，尝试关掉某个字段。表中列出剩余组合在两侧出现的次数，缺失也算一种状态。从少到多查找能显示差异的最小字段组，搜索提前停止时仍保留精确总数。'],
+      ['What stays private?','哪些内容会保留？',
+       'The page never executes tools or sends logs. A counts export leaves out names, argument values, event lines and file paths. Totals can still reveal activity. Use local synthetic or redacted logs.',
+       '页面不会执行工具或上传日志。导出的统计不含名称、参数值、原始行或文件路径，仍可能透露工作量。优先使用本地合成或已脱敏的日志。']
+    ];
+    for(const [head,hzh,text,cn] of sections) copy.append(el('h3',t(head,hzh)),el('p',t(text,cn)));
+    openBox(t('Using StreamLoom','使用指南'),copy);
+  };
+  function translate() {
+    document.documentElement.lang=zh?'zh-CN':'en';
+    const labels={
+      goInspect:['Inspect','单份检查'],goCompare:['Compare','对照两份'],private:['Local only','仅在本机处理'],helpBtn:['Guide','使用指南'],
+      lang:['中文','English'],close:['Close','关闭'],importBtn:['Open two logs','载入两份日志'],exportBtn:['Export counts','导出统计'],
+      parcel:['Swapped lockers','柜号互换'],fixed:['Correct lockers','修好柜号'],cut:['Missing newline','少一个换行'],
+      studio:['Studio bookings','摄影棚预约'],wipe:['Clear captures','清除日志'],examplesLabel:['Examples','试用示例'],
+      whichLabel:['Function','函数'],restore:['Reset fields','重选全部'],singleTitle:['Inspect a tool call','检查工具调用'],
+      tryDiff:['Compare two captures →','对照两份日志 →'],load:['Load sample','载入示例'],run:['Inspect capture','开始检查'],clear:['Clear','清空'],
+      'input-title':['1. Load an SSE capture','1. 载入一份 SSE 日志'],'output-title':['2. Read the reconstructed calls','2. 查看还原的调用'],
+      limits:['Up to 500,000 UTF-16 units. In an event trace, select a fragment to highlight its starting data line.',
+        '最多 500,000 个 UTF-16 单元。展开事件记录，点一个片段就能定位到数据起始行。'],
+      notice:['No uploads or tool execution. Prefer synthetic or redacted logs.','不会上传或执行内容。建议使用合成或已脱敏的日志。']
+    };
+    for(const [id,v] of Object.entries(labels))set(id,t(...v));
+    get('lang').lang=zh?'en':'zh-CN';
+    get('nav').setAttribute('aria-label',t('Workspace','工作区'));
+    document.querySelector('.intro').textContent=t('Reconstruct arguments from a stream and trace fragments to their original events.','还原流式参数，追踪每个片段对应的原始事件。');
+    document.querySelector('[for="capture"]').textContent=t('Raw SSE text','SSE 日志原文');
+    get('capture').placeholder=t('Paste data: and event: lines, including the blank lines between events.','粘贴 data: 和 event: 行，保留事件之间的空行。');
+    if(!get('capture').value)set('status',t('Choose a sample or paste a capture to start.','先选择示例或粘贴一份日志。'));
+    document.querySelector('[for="sample"]').textContent=t('Synthetic sample','合成示例');
+    document.querySelector('[for="file"]').textContent=t('Open a UTF-8 capture','打开 UTF-8 编码的日志');
+    if(window.refreshInspector) window.refreshInspector();
+  }
+  function route() {
+    const name=location.hash.slice(1).replace(/-zh$/,'');
+    if(/-zh$/.test(location.hash))zh=true;
+    translate();
+    const demo=name==='compare'?'parcel':Object.hasOwn(demos,name)?name:null;
+    if(demo) {scene=demo;pair=null;}
+    toggle(demo?'compare':'inspect');
+  }
+  window.addEventListener('hashchange',route);
+  route();
 })();
 </script>
 </body>
