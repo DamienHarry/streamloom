@@ -97,6 +97,24 @@
     shown=!!input.value.trim();
     if (!shown) { status.textContent = t("Paste a capture or load a sample.","请粘贴日志或载入示例。"); return; }
     const report = StreamLoom.inspect(input.value);
+    if(!report.calls.length && typeof window!=='undefined' && window.inspectUIMessage &&
+      input.value.length<=StreamLoom.LIMIT && !input.value.includes('\0')) {
+      let sdk=false;
+      StreamLoom.parseSSE(input.value,({data})=>{
+        if(sdk||data==='[DONE]')return;
+        try {sdk=['tool-input-start','tool-input-delta','tool-input-available'].includes(JSON.parse(data)?.type);}
+        catch { /* The reader already reports malformed input. */ }
+      });
+      if(sdk) {
+        status.textContent=t('This looks like a Vercel AI SDK UI message.','这份日志可能是 Vercel AI SDK 界面消息。');
+        const button=document.createElement('button');
+        button.id='moveSDK';button.className='primary';
+        button.textContent=t('Move capture to AI SDK →','移至 AI SDK 检查 →');
+        button.onclick=()=>window.inspectUIMessage(input.value);
+        output.append(button);
+        return;
+      }
+    }
     const starts = [0];
     if (report.calls.length) {
       const text = input.value;

@@ -46,9 +46,10 @@
   }
   function toggle(active) {
     mode=active;
-    const comparing=mode==='compare';
-    get('compare').hidden=!comparing;get('single').hidden=comparing;
-    press(get('goCompare'),comparing);press(get('goInspect'),!comparing);
+    const comparing=mode==='compare', sdkMode=mode==='sdk';
+    get('compare').hidden=!comparing;get('single').hidden=mode!=='inspect';get('sdk').hidden=!sdkMode;
+    press(get('goCompare'),comparing);press(get('goInspect'),mode==='inspect');press(get('goSDK'),sdkMode);
+    if(sdkMode) sdk.render();
     if(comparing) {
       if(!pair) loadExample(scene);
       else render();
@@ -56,10 +57,15 @@
   }
   const switchTo=next=>{
     toggle(next);
-    get(next==='compare'?'goCompare':'goInspect').focus();
+    get(next==='compare'?'goCompare':next==='sdk'?'goSDK':'goInspect').focus();
   };
   get('goCompare').onclick=get('tryDiff').onclick=()=>switchTo('compare');
   get('goInspect').onclick=()=>switchTo('inspect');
+  const sdk=sdkView({get,api,examples,el,btn,fit,t,set,press,source,diffText,download,edit});
+  get('goSDK').onclick=()=>switchTo('sdk');
+  window.inspectUIMessage=text=>{
+    sdk.open(text);get('clear').click();switchTo('sdk');
+  };
   get('lang').onclick=()=>{zh=!zh;translate();toggle(mode);};
   get('exportBtn').onclick=()=>download('streamloom-comparison.json',JSON.stringify(api.summary(pair),null,2)+'\n');
   get('wipe').onclick=()=>{loadExample('parcel');get('parcel').focus();};
@@ -328,10 +334,10 @@
     }
     box.append(tipbox);
   }
-  function source(i,row=null,span=null,refs=[]) {
+  function source(i,row=null,span=null,refs=[],capture=files[i],side=i?'B':'A') {
     dialogSequence++;
-    const s=files[i].replace(/\r\n?/g,'\n'),lines=s.split('\n'),section=el('div');
-    const label=(i?'B':'A')+' · '+t('Source events','原始事件');
+    const s=capture.replace(/\r\n?/g,'\n'),lines=s.split('\n'),section=el('div');
+    const label=side+' · '+t('Source events','原始事件');
     const menu=el('div',undefined,'originMenu');
     const idx=el('p',undefined,'muted small');
     const raw=el('pre',undefined,'events');raw.tabIndex=0;
@@ -406,27 +412,29 @@
       r.append(list,btn(t('Read stream ','查看日志 ')+(i?'B':'A'),()=>source(i)));
     }
   }
-  get('importBtn').onclick=()=>{
+  get('importBtn').onclick=()=>edit(false,scene==='own'?files:[],values=>stage('own',values));
+  function edit(single,stored,accept){
     const gen=++dialogSequence,root=el('div');
-    const note=el('p',t('One UTF-8 SSE response per side. Keep the blank lines between events. Each side accepts up to 500,000 UTF-16 code units.',
+    const note=el('p',single?t('Use one Vercel AI SDK UI message stream in UTF-8. Keep the blank lines. Limit of 500,000 UTF-16 code units.',
+      '载入一份 UTF-8 编码的 Vercel AI SDK 界面消息流。请保留空行，最多 500,000 个 UTF-16 单元。'):t('One UTF-8 SSE response per side. Keep the blank lines between events. Each side accepts up to 500,000 UTF-16 code units.',
       '每侧放一份 UTF-8 编码的 SSE 响应，保留事件间空行。每份最多 500,000 个 UTF-16 单元。'));
-    const columns=el('div',undefined,'inputs');
-    const run=btn(t('Compare calls','开始比较'),()=>{
+    const columns=el('div',undefined,single?'inputs one':'inputs');
+    const run=btn(single?t('Check inputs','核对输入'):t('Compare calls','开始比较'),()=>{
       try {
         const values=sides.map(x=>x.value);
         if (values.some(s=>s.includes('\0')||!s.trim()||s.length>StreamLoom.LIMIT)) throw Error();
-        stage('own',values);
+        accept(values);
         modal.close();
-        get('importBtn').focus();
+        get(single?'sdkImport':'importBtn').focus();
       } catch {
-        message.textContent=t('Choose two non-empty SSE texts within the size limit.','请提供两份长度合规、非空的 SSE 日志。');
+        message.textContent=single?t('Choose one non-empty SSE text within the size limit.','请提供一份长度合规、非空的 SSE 日志。'):t('Choose two non-empty SSE texts within the size limit.','请提供两份长度合规、非空的 SSE 日志。');
       }
     },'primary');
     run.id='apply';
     const message=el('p',undefined,'error');
     message.setAttribute('role','status');
     const loading=[false,false];
-    const sides=['A','B'].map((tag,i)=>{
+    const sides=(single?['SDK']:['A','B']).map((tag,i)=>{
       const box=el('div');
       const title=el('label',tag+' · '+t('Response','响应日志'));
       const file=el('input'),entry=el('textarea');
@@ -435,7 +443,7 @@
       entry.id='input'+tag;title.htmlFor=entry.id;entry.spellcheck=false;
       entry.autocapitalize='off';entry.autocomplete='off';entry.setAttribute('autocorrect','off');
       entry.placeholder=t('Paste data: … lines here','在这里粘贴 data: …');
-      if(scene==='own')entry.value=files[i];
+      entry.value=stored[i]||'';
       let ticket=0;
       function pending(v){
         loading[i]=v;run.disabled=loading.some(Boolean);
@@ -461,9 +469,9 @@
       return entry;
     });
     root.append(note,columns,message,run);
-    openBox(t('Compare two local captures','比较两份本地日志'),root);
+    openBox(single?t('Open one UI message stream','载入一份界面消息流'):t('Compare two local captures','比较两份本地日志'),root);
     sides[0].focus();
-  };
+  }
   get('helpBtn').onclick=()=>{
     dialogSequence++;
     const copy=el('div');
@@ -477,6 +485,9 @@
       ['Why combine fields?','为什么要组合字段？',
        'Pick a function and turn off a field. The table counts the remaining combinations, including missing fields. The smallest distinguishing set is proven by trying smaller sets first. If search stops early, exact counts still stand and no minimum is claimed.',
        '选一个函数，尝试关掉某个字段。表中列出剩余组合在两侧出现的次数，缺失也算一种状态。从少到多查找能显示差异的最小字段组，搜索提前停止时仍保留精确总数。'],
+      ['What does AI SDK check?','AI SDK 检查什么？',
+       'Open a Vercel AI SDK UI message stream. For each call, compare its joined tool-input-delta text with the final tool-input-available input. Defaults and validation can change values. Two different numbers may map to one JavaScript Number.',
+       '载入 Vercel AI SDK 界面消息流，逐次对比 tool-input-delta 拼接出的文本和 tool-input-available 的最终参数。校验与默认值可能改变参数，两个不同数字也可能变成同一个 JavaScript Number。'],
       ['What stays private?','哪些内容会保留？',
        'The page never executes tools or sends logs. A counts export leaves out names, argument values, event lines and file paths. Totals can still reveal activity. Use local synthetic or redacted logs.',
        '页面不会执行工具或上传日志。导出的统计不含名称、参数值、原始行或文件路径，仍可能透露工作量。优先使用本地合成或已脱敏的日志。']
@@ -515,7 +526,9 @@
     translate();
     const demo=name==='compare'?'parcel':Object.hasOwn(demos,name)?name:null;
     if(demo) {scene=demo;pair=null;}
-    toggle(demo?'compare':'inspect');
+    const which={sdk:'numbers',strings:'strings',defaults:'defaults',tail:'tail'};
+    if(Object.hasOwn(which,name)){sdk.load(which[name]);toggle('sdk');}
+    else toggle(demo?'compare':'inspect');
   }
   window.addEventListener('hashchange',route);
   route();

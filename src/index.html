@@ -17,7 +17,7 @@
       <svg width="37" height="37" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#122e39"/><path d="M8 11h5c7 0 7 18 14 18h5" stroke="#5fe3c4" fill="none" stroke-width="4.5" stroke-linecap="round"/><path d="M8 29h5c7 0 7-18 14-18h5" fill="none" stroke="#ffbd6b" stroke-width="4.5" stroke-linecap="round"/><path d="M17 15l6 10" stroke="#5fe3c4" stroke-width="4.5"/></svg>
       StreamLoom
     </div>
-    <nav aria-label="Workspace" id="nav"><button id="goInspect" aria-pressed="true">Inspect</button><button id="goCompare" aria-pressed="false">Compare</button></nav>
+    <nav aria-label="Workspace" id="nav"><button id="goInspect" aria-pressed="true">Inspect</button><button id="goCompare" aria-pressed="false">Compare</button><button id="goSDK" aria-pressed="false">AI SDK</button></nav>
     <div class="utilities"><span id="private" class="muted">Runs locally</span><button id="helpBtn" class="quiet">Guide</button><button id="lang" lang="zh-CN">中文</button></div>
   </div>
 </header>
@@ -51,6 +51,33 @@
     </section>
   </div>
   <div class="small muted footnote" id="meaning"></div>
+</section>
+<section id="sdk" hidden>
+  <div class="heading">
+    <div><h1 id="sdkTitle"></h1><p id="sdkIntro"></p></div>
+    <div class="actions"><button id="sdkImport" class="primary"></button><button id="sdkExport"></button></div>
+  </div>
+  <div class="modes"><span class="mini" id="sdkExamples"></span>
+    <button data-sdk="numbers" id="numbers"></button><button data-sdk="strings" id="strings"></button>
+    <button data-sdk="defaults" id="defaults"></button><button data-sdk="tail" id="tail"></button>
+    <button id="sdkWipe" hidden></button>
+  </div>
+  <div class="signal" id="sdkOverview"></div>
+  <div class="panel" id="sdkReview" hidden></div>
+  <div class="grid" id="sdkGrid">
+    <section class="panel" aria-labelledby="sdkListTitle">
+      <div class="panelHead"><h2 id="sdkListTitle"></h2><button class="textBtn" id="sdkSource"></button></div>
+      <p class="muted" id="sdkContext"></p>
+      <div id="sdkRows"></div>
+      <div id="sdkPeers"></div>
+    </section>
+    <section class="panel" aria-labelledby="sdkEdit">
+      <div class="panelHead"><h2 id="sdkEdit" tabindex="-1"></h2><button class="textBtn" id="sdkNext"></button></div>
+      <p class="muted" id="sdkName"></p>
+      <div id="sdkValues"></div>
+    </section>
+  </div>
+  <p class="footnote" id="sdkScope"></p>
 </section>
 <section id="single">
 <div class="heading">
@@ -102,6 +129,12 @@
 </script>
 <script>
 {{COMPARE}}
+</script>
+<script>
+{{HANDOFF}}
+</script>
+<script>
+{{SDK}}
 </script>
 <script id="assets" type="application/json">{{EXAMPLES}}</script>
 <script>
