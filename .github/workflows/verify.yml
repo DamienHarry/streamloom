@@ -20,5 +20,6 @@ jobs:
         with:
           node-version: 22
           package-manager-cache: false
-      - run: node --test test.cjs
+      - run: node build.cjs --check
+      - run: node --test test.cjs precision.test.cjs
       - run: node summary.cjs --check examples/interleaved.sse

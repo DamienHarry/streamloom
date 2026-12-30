@@ -84,17 +84,59 @@ const StreamLoom = (() => {
     dispatch(false);
   }
 
+  // The caller has already checked the complete text with JSON.parse.
+  // Read tokens again instead of serializing a possibly rounded Number.
+  function* tokens(text) {
+    for (const hit of text.matchAll(/"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null|[{}\[\],:]/g)) {
+      yield {word:hit[0], at:hit.index, end:hit.index + hit[0].length};
+    }
+  }
+
+  // Locate a direct member in a validated object, including escaped keys.
+  // Iterating keeps even deeply nested data off the JavaScript call stack.
+  function memberText(text, key) {
+    let level = 0, lastKey = null, next = false, at = -1;
+    for (const t of tokens(text)) {
+      const w = t.word;
+      if (next) { at = t.at; next = false; }
+      if (w === '{' || w === '[') level++;
+      else if (w === '}' || w === ']') level--;
+      else if (level === 1 && w[0] === '"') lastKey = w;
+      else if (level === 1 && w === ':' && lastKey !== null && JSON.parse(lastKey) === key) next = true;
+      if (level === 1 && at !== -1) return text.slice(at, t.end);
+    }
+    return null;
+  }
+
+  // Format whitespace only. Keep property order, escapes, -0, very large
+  // integers, tiny fractions and exponents exactly as they appeared.
+  function indent(text) {
+    const parts = [];
+    let level = 0, prev = '';
+    const line = () => parts.push('\n', '  '.repeat(level));
+    for (const {word:w} of tokens(text)) {
+      const close = w === ']' || w === '}';
+      const open = prev === '[' || prev === '{';
+      if (close) level--;
+      if ((close && !open) || (open && !close) || prev === ',') line();
+      parts.push(w);
+      if (w === ':') parts.push(' ');
+      if (w === '[' || w === '{') level++;
+      prev = w;
+    }
+    return parts.join('');
+  }
+
   // Check after parsing, before consuming any values. Decode escaped key
   // names so duplicate spellings cannot silently override the first value.
   function duplicateKeys(text) {
     const stack=[];
-    for (const token of text.matchAll(/"(?:[^"\\]|\\.)*"|[{}\[\]]/g)) {
-      const word=token[0];
+    for (const {word,end} of tokens(text)) {
       if (word==="{" || word==="[") {
         stack.push(word==="{" ? new Set() : null);
       } else if (word==="}" || word==="]") stack.pop();
-      else {
-        let i=token.index+word.length;
+      else if (word[0] === '"') {
+        let i=end;
         while (i<text.length && /\s/.test(text[i])) i++;
         if (text[i]!==":") continue;
         const key=JSON.parse(word), seen=stack[stack.length-1];
@@ -196,8 +238,7 @@ const StreamLoom = (() => {
         metadata(c, packet.content_block.name, packet.content_block.id);
         record(c, "start");
         if (obj(packet.content_block.input)) {
-          try { c.fallback = JSON.stringify(packet.content_block.input); }
-          catch { c.issue ||= "The initial tool input is nested too deeply to display."; }
+          c.fallback = memberText(memberText(data, "content_block"), "input");
         }
       } else if (type === "content_block_delta" && validIndex(packet.index) && packet.delta?.type === "input_json_delta") {
         const c = call(anthropicKey(anthropicGeneration, packet.index), "Anthropic Messages", `Block ${packet.index}`);
@@ -270,7 +311,7 @@ const StreamLoom = (() => {
           const parsed = JSON.parse(raw);
           if (!obj(parsed)) invalid ||= "Arguments must be a JSON object.";
           else if (duplicateKeys(raw)) invalid ||= "Arguments contain duplicate JSON object keys.";
-          else if (raw.length <= 32000 && shallowEnough(parsed, 40)) pretty = JSON.stringify(parsed, null, 2);
+          else if (raw.length <= 32000 && shallowEnough(parsed, 40)) pretty = indent(raw);
         } catch { invalid ||= "Arguments are not valid JSON."; }
         const status = c.issue || (c.complete && invalid) ? "invalid" : c.complete ? "complete" : "incomplete";
         const explanation = status === "invalid" ? invalid : status === "incomplete" ? c.ending || "No terminating event for this call was found." : "Arguments form a JSON object and the call was closed.";
@@ -295,8 +336,9 @@ const StreamLoom = (() => {
       diagnostics: report.warningCount, argumentFragments, byStatus, byProvider
     };
   }
-  return { LIMIT, parseSSE, inspect, shareSummary };
+  return { LIMIT, parseSSE, inspect, shareSummary, tokens };
 })();
+if (typeof module !== "undefined" && module.exports) module.exports = StreamLoom;
 </script>
 <script id="ui">
 (() => {
@@ -387,7 +429,7 @@ const StreamLoom = (() => {
       card.append(make("p", c.explanation, "small"));
       card.append(make("pre", c.raw || "(no argument text)"));
       if (c.pretty !== null && c.status === "complete" && c.pretty !== c.raw) {
-        card.append(block("Formatted preview (may normalize numbers)", c.pretty));
+        card.append(block("Formatted preview · original number tokens", c.pretty));
       }
       if (c.alternate) card.append(block("Concatenated fragments (conflicting)", c.alternate));
       if (c.steps) card.append(trace(c, starts));

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>StreamLoom | Tool-call stream inspector</title>
+<style>
+{{CSS}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <p class="eyebrow">Local-first developer tool</p>
+  <h1>StreamLoom</h1>
+  <p class="intro">Reassemble streamed tool-call arguments. Find out whether each call finished, stopped early, or produced invalid arguments.</p>
+  <p class="privacy">Runs entirely in this tab. Nothing is uploaded, saved, or executed. Prefer synthetic or redacted captures.</p>
+</header>
+<div class="grid">
+<section class="panel" aria-labelledby="input-title">
+  <h2 id="input-title">1. Load an SSE capture</h2>
+  <div class="row">
+    <label class="sr" for="sample">Synthetic sample</label>
+    <select id="sample">
+      <option value="chat">OpenAI Chat Completions</option>
+      <option value="response">OpenAI Responses</option>
+      <option value="anthropic">Anthropic Messages</option>
+    </select>
+    <button id="load" type="button">Load sample</button>
+  </div>
+  <div class="row"><label class="sr" for="file">Open a UTF-8 capture</label><input class="file" id="file" type="file" accept=".sse,.log,.txt,text/plain"></div>
+  <label for="capture">Raw SSE text</label>
+  <textarea id="capture" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="Paste data: and event: lines, including the blank lines between events." aria-describedby="limits"></textarea>
+  <div class="row"><button class="primary" id="run" type="button">Inspect capture</button><button id="clear" type="button">Clear</button></div>
+  <p id="limits" class="small muted">Up to 500,000 characters in UTF-8. Open a call’s event trace to select the exact data line in this box.</p>
+</section>
+<section class="panel" aria-labelledby="output-title">
+  <h2 id="output-title">2. Read the reconstructed calls</h2>
+  <p id="status" class="muted" role="status" aria-live="polite">Choose a sample or paste a capture to start.</p>
+  <div id="results"></div>
+</section>
+</div>
+</main>
+<script id="core">
+{{CORE}}
+</script>
+<script id="ui">
+{{INSPECT}}
+</script>
+</body>
+</html>

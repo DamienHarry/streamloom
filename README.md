@@ -40,11 +40,11 @@ The example reports 4 events, 4 argument fragments and 2 complete calls. With `-
 
 ## Scope and privacy
 
-Paste one original, ordered SSE capture at a time, including the blank lines between events. This version handles client function/tool calls only. It does not reconstruct server-hosted tools, custom text tool calls, proprietary multiplexed transports, or SDK event dumps. It does not fetch URLs, replay calls, write capture contents to storage, or claim the capture is genuine. Duplicate JSON fields in the event envelope cause a diagnostic and the event is skipped. A closed call with duplicate argument keys is invalid. The original argument text is primary. Very large or deeply nested values omit the formatted preview. An Anthropic start input without text deltas is re-serialized from the parsed event and may normalize numbers. Input is limited to 500,000 UTF-16 units and the report to the first 200 calls. For sensitive material, prefer a redacted or synthetic capture; browser extensions and synchronized clipboards are outside the app's control.
+Paste one original, ordered SSE capture at a time, including the blank lines between events. This version handles client function/tool calls only. It does not reconstruct server-hosted tools, custom text tool calls, proprietary multiplexed transports, or SDK event dumps. It does not fetch URLs, replay calls, write capture contents to storage, or claim the capture is genuine. Duplicate JSON fields in the event envelope cause a diagnostic and the event is skipped. A closed call with duplicate argument keys is invalid. The original argument text is primary. Very large or deeply nested values omit the formatted preview. When an Anthropic start input provides all the arguments, the inspector takes its JSON directly from the event. The formatted preview only changes whitespace. Both preserve large integers, tiny fractions and the original exponents. Input is limited to 500,000 UTF-16 units and the report to the first 200 calls. For sensitive material, prefer a redacted or synthetic capture; browser extensions and synchronized clipboards are outside the app's control.
 
 ## Tests
 
-Run `node --test test.cjs` (Node 18+, no install). The tests load the exact parser embedded in the standalone HTML file.
+Run `node build.cjs --check` and `node --test test.cjs precision.test.cjs` (Node 18+, no install). The CLI and the single-file page use the parser from `src/core.js`. Rebuild with `node build.cjs` after editing `src/`.
 
 ## Protocol references
 
