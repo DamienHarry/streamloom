@@ -36,12 +36,10 @@
 
 ## 什么日志可以用？
 
-| 原始格式 | 入口 | 如何定位 |
-| --- | --- | --- |
-| OpenAI Chat Completions | 单份检查、对照两份 | 按候选回答和工具序号分组，检查 `tool_calls` 结束原因。 |
-| OpenAI Responses | 单份检查、对照两份 | 按输出序号分组，检查参数结束事件或已完成的函数调用。 |
-| Anthropic Messages | 单份检查、对照两份 | 按内容块序号分组，检查对应的停止事件。 |
-| Vercel AI SDK 界面消息流 | AI SDK | 在每个步骤内按 `toolCallId` 拼接 `tool-input-delta`，与 `tool-input-available.input` 对比。 |
+- **OpenAI Chat Completions**（单份检查、对照两份）　按候选回答和工具序号分组，检查 `tool_calls` 结束原因。
+- **OpenAI Responses**（单份检查、对照两份）　按输出序号分组，检查参数结束事件或已完成的函数调用。
+- **Anthropic Messages**（单份检查、对照两份）　按内容块序号分组，检查对应的停止事件。
+- **Vercel AI SDK 界面消息流**（AI SDK）　在每个步骤内按 `toolCallId` 拼接 `tool-input-delta`，与 `tool-input-available.input` 对比。
 
 使用原始 SSE 响应正文，保留顺序和分隔事件的空行。在「单份检查」里选择[交错调用示例](examples/interleaved.sse)，展开 `lookup_city` 的事件记录，点事件 2 回到原始数据行。两次调用以相反的顺序结束。要查看助手回复的文本或从 HAR 取出一份响应，可以先试 [LLM Stream Inspector](https://github.com/DamienHarry/llm-stream-inspector)。
 

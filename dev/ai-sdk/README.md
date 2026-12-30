@@ -12,11 +12,9 @@ npm test
 
 Installing downloads packages from the npm registry. The test then regenerates all three streams in memory and compares the UTF-8 text, including the blank line after `[DONE]`. To intentionally replace the fixtures, run `npm run fixtures` here, then `node build.cjs` at the root and inspect the diff.
 
-| Mode | Input schema | Expected observation |
-| --- | --- | --- |
-| `numbers` | JSON Schema with a numeric ID | The second input changes from `9007199254740993` to `9007199254740992`. |
-| `strings` | JSON Schema with a string ID | Both IDs keep their digits. Whitespace between members changes. |
-| `defaults` | Zod object with `trim()` and `default(false)` | The first locker is trimmed and `notify` is added. The other call already provides that field. |
+- **`numbers`** uses a JSON schema with a numeric ID. The second input changes from `9007199254740993` to `9007199254740992`.
+- **`strings`** uses a JSON schema with a string ID. Both IDs keep their digits. Whitespace between members changes.
+- **`defaults`** uses a Zod object with `trim()` and `default(false)`. The first locker is trimmed and `notify` is added. The other call already provides that field.
 
 These observations describe the pinned test setup. Different models, validation functions and SDK versions can emit different streams. Tool-call text earlier in the pipeline may already have been normalized.
 

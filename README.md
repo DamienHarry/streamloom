@@ -36,12 +36,10 @@ A harder case is [four studio bookings](https://damienharry.github.io/DamienHarr
 
 ## Which input do I have?
 
-| Input | Workspace | Evidence |
-| --- | --- | --- |
-| OpenAI Chat Completions | Inspect or Compare | Choice + tool index, closed by `tool_calls`. |
-| OpenAI Responses | Inspect or Compare | Output index, arguments-done or completed function-call item. |
-| Anthropic Messages | Inspect or Compare | Content-block index and its stop event. |
-| Vercel AI SDK UI message SSE | AI SDK | Within each step, join `tool-input-delta` fragments by `toolCallId` and compare with `tool-input-available.input`. |
+- **OpenAI Chat Completions** (Inspect or Compare) · Choice + tool index, closed by `tool_calls`.
+- **OpenAI Responses** (Inspect or Compare) · Output index, arguments-done or completed function-call item.
+- **Anthropic Messages** (Inspect or Compare) · Content-block index and its stop event.
+- **Vercel AI SDK UI message SSE** (AI SDK) · Within each step, join `tool-input-delta` fragments by `toolCallId` and compare with `tool-input-available.input`.
 
 Use the raw ordered SSE response body, including its blank lines. For [two interleaved calls](examples/interleaved.sse), select **Inspect**, open the file, expand **Event trace** under `lookup_city` and click event 2. The editor selects the first data line. The two calls close in reverse order. For assistant text or extracting a stream from a HAR, see [LLM Stream Inspector](https://github.com/DamienHarry/llm-stream-inspector).
 
