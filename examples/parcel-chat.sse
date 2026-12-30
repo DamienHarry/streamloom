@@ -1,0 +1,13 @@
+data: {"id":"demo_chat","object":"chat.completion.chunk","created":0,"model":"demo","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"demo_0","type":"function","function":{"name":"find_parcel","arguments":"{\"order\":{\"id\":90071992547409"}},{"index":1,"id":"demo_1","type":"function","function":{"name":"find_parcel","arguments":"{\"order\":{\"id\":90071992547409"}},{"index":2,"id":"demo_2","type":"function","function":{"name":"opening_hours","arguments":"{\"days\":[1,2],\"s"}}]},"finish_reason":null}]}
+
+data: {"id":"demo_chat","object":"chat.completion.chunk","created":0,"model":"demo","choices":[{"index":0,"delta":{"tool_calls":[{"index":2,"function":{"arguments":"tore\":\"Dock 7\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"demo_chat","object":"chat.completion.chunk","created":0,"model":"demo","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":"93},\"locker\":\"B07\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"demo_chat","object":"chat.completion.chunk","created":0,"model":"demo","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"92},\"locker\":\"A14\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"demo_chat","object":"chat.completion.chunk","created":0,"model":"demo","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: [DONE]
+
+: end of synthetic stream

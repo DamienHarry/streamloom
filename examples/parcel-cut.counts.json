@@ -1,0 +1,27 @@
+{
+  "format": "streamloom-comparison/1",
+  "verdict": "review",
+  "before": {
+    "events": 6,
+    "calls": 3,
+    "complete": 3,
+    "incomplete": 0,
+    "invalid": 0,
+    "diagnostics": 0,
+    "reviewReasons": 0
+  },
+  "after": {
+    "events": 13,
+    "calls": 3,
+    "complete": 2,
+    "incomplete": 1,
+    "invalid": 0,
+    "diagnostics": 1,
+    "reviewReasons": 2
+  },
+  "matched": null,
+  "onlyBefore": null,
+  "onlyAfter": null,
+  "additionalMatchesUsingNumber": null,
+  "proofs": null
+}

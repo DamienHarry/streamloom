@@ -1,0 +1,8 @@
+* text=auto
+*.sse text eol=lf
+*.cjs text eol=lf
+*.js text eol=lf
+*.html text eol=lf
+*.json text eol=lf
+*.css text eol=lf
+*.png binary

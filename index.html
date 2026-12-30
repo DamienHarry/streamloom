@@ -57,10 +57,10 @@ const StreamLoom = (() => {
   const rawName = (value, fallback) => isText(value) && value.length ? value : fallback;
 
   // The callback receives each data event, including an EOF tail that did not dispatch.
-  function parseSSE(content, visit) {
-    let event = "", data = [], lineNumber = 0, firstLine = 0;
+  function parseSSE(content, visit, onUnknown) {
+    let event = "", data = [], lineNumber = 0, firstLine = 0, lastLine = 0;
     function dispatch(terminated) {
-      if (data.length) visit({ event, data: data.join("\n"), line: firstLine, terminated });
+      if (data.length) visit({ event, data: data.join("\n"), line: firstLine, lastLine, terminated });
       event = ""; data = []; firstLine = 0;
     }
     const lines = content.replace(/^\uFEFF/, "").split(/\r\n|\r|\n/);
@@ -75,9 +75,11 @@ const StreamLoom = (() => {
       const name = colon < 0 ? line : line.slice(0, colon);
       let value = colon < 0 ? "" : line.slice(colon + 1);
       if (value.startsWith(" ")) value = value.slice(1);
+      if (onUnknown && name !== "event" && name !== "data" && name !== "retry" && name !== "id") onUnknown(lineNumber);
       if (name === "event") event = value;
       if (name === "data") {
         if (!data.length) firstLine = lineNumber;
+        lastLine = lineNumber;
         data.push(value);
       }
     }
@@ -160,14 +162,17 @@ const StreamLoom = (() => {
     }
     return true;
   }
-  function inspect(content) {
+  function inspect(content, {onPacket, onUnknown, provenance = false} = {}) {
     if (typeof content !== "string" || content.length > LIMIT) {
       return { calls: [], events: 0, warningCount: 1, cappedCalls: false, warnings: ["Capture must be text and no longer than 500,000 characters."] };
     }
     const calls = new Map(), warnings = [];
     let events = 0, warningCount = 0, cappedCalls = false;
     function warn(message) { warningCount++; if (warnings.length < 20) warnings.push(message); }
-    let currentLine = 0;
+    let currentLine = 0, lastLine = 0;
+    // The visible trace is capped. Source ranges for a comparison must still
+    // cover the entire argument, even when it arrived in many tiny pieces.
+    const range = (start, end) => ({start,end,line:currentLine,lastLine,event:events});
     function record(c, kind, units = 0) {
       // A single choice end may close many calls. Keep the first 39 steps
       // plus the latest one to bound the UI even for repeated end markers.
@@ -182,7 +187,7 @@ const StreamLoom = (() => {
           if (!cappedCalls) { cappedCalls = true; warn("Only the first 200 calls are shown."); }
           return null;
         }
-        calls.set(key, { source, label, name: "", id: "", raw: "", snapshot: null, fallback: null, fragments: 0, complete: false, issue: "", ending: "", trace: [], steps: 0 });
+        calls.set(key, { source, label, position: Number(key.slice(key.lastIndexOf(":")+1)), spans: [], name: "", id: "", raw: "", snapshot: null, fallback: null, fragments: 0, complete: false, issue: "", ending: "", trace: [], steps: 0 });
       }
       return calls.get(key);
     }
@@ -196,6 +201,7 @@ const StreamLoom = (() => {
     function delta(c, value) {
       if (!isText(value) || !value) return;
       if (c.complete) c.issue ||= "An argument fragment arrived after the tool call closed.";
+      if (provenance) c.spans.push(range(c.raw.length, c.raw.length + value.length));
       c.raw += value; c.fragments++;
       record(c, "fragment", value.length);
     }
@@ -205,6 +211,7 @@ const StreamLoom = (() => {
         if (c.snapshot !== null && c.snapshot !== authoritative) c.issue ||= "Conflicting final argument snapshots were recorded.";
         if (c.raw && c.raw !== authoritative) c.issue ||= "The final argument snapshot differs from the concatenated fragments.";
         c.snapshot = authoritative;
+        if (provenance) c.finalRange = range(0,authoritative.length);
       }
       c.complete = true;
     }
@@ -212,19 +219,24 @@ const StreamLoom = (() => {
     const responseKey = (generation, index) => `response:${generation}:${index}`;
     let anthropicGeneration = 0, responseGeneration = 0, chatGeneration = 0;
 
-    parseSSE(content, ({event, data, line, terminated}) => {
-      events++; currentLine = line;
+    parseSSE(content, ({event, data, line, lastLine:end, terminated}) => {
+      events++; currentLine = line; lastLine = end;
       if (!terminated) warn(`Line ${line}: final event had no blank-line terminator; only its fragments are used.`);
-      if (data.trim() === "[DONE]") { if (terminated) chatGeneration++; return; }
+      if (data.trim() === "[DONE]") {
+        onPacket?.(null, "[DONE]", line, data, event);
+        if (terminated) chatGeneration++;
+        return;
+      }
       let packet;
       try { packet = JSON.parse(data); }
       catch { warn(`Line ${line}: SSE data is not valid JSON; event skipped.`); return; }
-      if (!obj(packet)) return;
+      if (!obj(packet)) { onUnknown?.(line); return; }
       if (duplicateKeys(data)) {
         warn("Line " + line + ": duplicate field in SSE JSON. Event skipped.");
         return;
       }
       const type = packet.type || event;
+      onPacket?.(packet, type, line, data, event);
       if (packet.error || type === "error" || type === "response.failed" || type === "response.incomplete") {
         warn(`Line ${line}: provider reported an error or incomplete response.`);
       }
@@ -239,6 +251,7 @@ const StreamLoom = (() => {
         record(c, "start");
         if (obj(packet.content_block.input)) {
           c.fallback = memberText(memberText(data, "content_block"), "input");
+          if (provenance) c.inputRange = range(0,c.fallback.length);
         }
       } else if (type === "content_block_delta" && validIndex(packet.index) && packet.delta?.type === "input_json_delta") {
         const c = call(anthropicKey(anthropicGeneration, packet.index), "Anthropic Messages", `Block ${packet.index}`);
@@ -301,7 +314,7 @@ const StreamLoom = (() => {
           }
         }
       }
-    });
+    }, onUnknown);
 
     return { events, warningCount, cappedCalls, warnings: warningCount > warnings.length ? [...warnings, `${warningCount - warnings.length} more diagnostics suppressed.`] : warnings,
       calls: Array.from(calls.values(), c => {
@@ -315,7 +328,10 @@ const StreamLoom = (() => {
         } catch { invalid ||= "Arguments are not valid JSON."; }
         const status = c.issue || (c.complete && invalid) ? "invalid" : c.complete ? "complete" : "incomplete";
         const explanation = status === "invalid" ? invalid : status === "incomplete" ? c.ending || "No terminating event for this call was found." : "Arguments form a JSON object and the call was closed.";
-        return { source: c.source, label: c.label, trace: c.trace, steps: c.steps, name: rawName(c.name, "Unnamed call"), id: c.id, raw, pretty, status, explanation, fragments: c.fragments, alternate: c.snapshot !== null && c.raw && c.raw !== c.snapshot ? c.raw : null };
+        const spans = c.spans.length && c.raw === raw ? c.spans :
+          c.snapshot !== null ? [c.finalRange] : c.fallback ? [c.inputRange] : [];
+        const extra = provenance ? {position:c.position, named:!!c.name.trim(), origins:spans.filter(Boolean)} : {};
+        return { ...extra, source: c.source, label: c.label, trace: c.trace, steps: c.steps, name: rawName(c.name, "Unnamed call"), id: c.id, raw, pretty, status, explanation, fragments: c.fragments, alternate: c.snapshot !== null && c.raw && c.raw !== c.snapshot ? c.raw : null };
       }) };
   }
   // Build from a numeric allowlist, never from the visible diagnostic text.
@@ -336,7 +352,7 @@ const StreamLoom = (() => {
       diagnostics: report.warningCount, argumentFragments, byStatus, byProvider
     };
   }
-  return { LIMIT, parseSSE, inspect, shareSummary, tokens };
+  return { LIMIT, parseSSE, inspect, shareSummary, tokens, memberText };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = StreamLoom;
 </script>

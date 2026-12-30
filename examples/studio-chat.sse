@@ -1,0 +1,15 @@
+data: {"id":"demo_chat","object":"chat.completion.chunk","created":0,"model":"demo","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"demo_0","type":"function","function":{"name":"find_slot","arguments":"{\"studio\":\"Pine\",\"light\""}},{"index":1,"id":"demo_1","type":"function","function":{"name":"find_slot","arguments":"{\"studio\":\"Pine\",\"light\""}},{"index":2,"id":"demo_2","type":"function","function":{"name":"find_slot","arguments":"{\"studio\":\"Lake\",\"light\""}},{"index":3,"id":"demo_3","type":"function","function":{"name":"find_slot","arguments":"{\"studio\":\"Lake\",\"light\""}}]},"finish_reason":null}]}
+
+data: {"id":"demo_chat","object":"chat.completion.chunk","created":0,"model":"demo","choices":[{"index":0,"delta":{"tool_calls":[{"index":3,"function":{"arguments":":\"hard\",\"time\":\"10:00\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"demo_chat","object":"chat.completion.chunk","created":0,"model":"demo","choices":[{"index":0,"delta":{"tool_calls":[{"index":2,"function":{"arguments":":\"soft\",\"time\":\"14:00\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"demo_chat","object":"chat.completion.chunk","created":0,"model":"demo","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"function":{"arguments":":\"hard\",\"time\":\"14:00\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"demo_chat","object":"chat.completion.chunk","created":0,"model":"demo","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":":\"soft\",\"time\":\"10:00\"}"}}]},"finish_reason":null}]}
+
+data: {"id":"demo_chat","object":"chat.completion.chunk","created":0,"model":"demo","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}
+
+data: [DONE]
+
+: end of synthetic stream

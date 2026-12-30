@@ -1,0 +1,33 @@
+{
+  "format": "streamloom-comparison/1",
+  "verdict": "different",
+  "before": {
+    "events": 7,
+    "calls": 4,
+    "complete": 4,
+    "incomplete": 0,
+    "invalid": 0,
+    "diagnostics": 0,
+    "reviewReasons": 0
+  },
+  "after": {
+    "events": 19,
+    "calls": 4,
+    "complete": 4,
+    "incomplete": 0,
+    "invalid": 0,
+    "diagnostics": 0,
+    "reviewReasons": 0
+  },
+  "matched": 0,
+  "onlyBefore": 4,
+  "onlyAfter": 4,
+  "additionalMatchesUsingNumber": 0,
+  "proofs": {
+    "count": 0,
+    "single": 0,
+    "joint": 1,
+    "bounded": 0,
+    "widestMinimum": 3
+  }
+}
